@@ -262,4 +262,198 @@ describe('EntryForm Component', () => {
     expect(errorDesc.textContent).toContain('Description is too short.');
     expect(serverErr.textContent).toContain('Form validation failed.');
   });
+
+  describe('Accessible validation and instructions', () => {
+    it('renders required-field note, aria-hidden asterisks, aria-required, and persistent format hints', () => {
+      render(<EntryForm />);
+
+      expect(screen.getByText(/Fields marked with/i)).toBeDefined();
+
+      const requiredControlIds = [
+        'description',
+        'category',
+        'amount',
+        'date',
+        'semester',
+        'academic_year',
+      ];
+
+      for (const id of requiredControlIds) {
+        const control = document.getElementById(id);
+        expect(control).not.toBeNull();
+        expect(control?.getAttribute('aria-required')).toBe('true');
+        expect(control?.getAttribute('aria-invalid')).toBe('false');
+
+        const label = document.querySelector(`label[for="${id}"]`);
+        expect(label).not.toBeNull();
+        const asterisk = label?.querySelector('span[aria-hidden="true"]');
+        expect(asterisk?.textContent).toBe('*');
+      }
+
+      const typeGroup = screen.getByRole('radiogroup', { name: 'Transaction Type' });
+      expect(typeGroup.getAttribute('aria-invalid')).toBe('false');
+      expect(typeGroup.getAttribute('aria-describedby')).toBeNull();
+
+      // Persistent format hints exist and are associated via aria-describedby
+      const amountHint = document.getElementById('amount-hint');
+      const dateHint = document.getElementById('date-hint');
+      const academicYearHint = document.getElementById('academic_year-hint');
+
+      expect(amountHint?.textContent).toMatch(/2 decimal places/i);
+      expect(dateHint?.textContent).toContain('YYYY-MM-DD');
+      expect(academicYearHint?.textContent).toContain('YYYY-YYYY');
+
+      expect(screen.getByTestId('amount-input').getAttribute('aria-describedby')).toBe('amount-hint');
+      expect(screen.getByTestId('date-input').getAttribute('aria-describedby')).toBe('date-hint');
+      expect(screen.getByTestId('academic-year-input').getAttribute('aria-describedby')).toBe('academic_year-hint');
+      expect(screen.getByTestId('description-input').getAttribute('aria-describedby')).toBeNull();
+      expect(screen.getByTestId('category-input').getAttribute('aria-describedby')).toBeNull();
+      expect(screen.getByTestId('semester-input').getAttribute('aria-describedby')).toBeNull();
+    });
+
+    it('wires deterministic error IDs, role=alert, aria-invalid, and composed aria-describedby on client validation failure', async () => {
+      render(<EntryForm />);
+
+      fireEvent.change(screen.getByTestId('date-input'), { target: { value: '' } });
+      fireEvent.change(screen.getByTestId('academic-year-input'), { target: { value: 'invalid' } });
+      fireEvent.click(screen.getByTestId('submit-form-button'));
+
+      const errorDesc = await screen.findByTestId('error-description');
+      const errorCat = await screen.findByTestId('error-category');
+      const errorAmt = await screen.findByTestId('error-amount');
+      const errorDate = await screen.findByTestId('error-date');
+      const errorAy = await screen.findByTestId('error-academic-year');
+
+      expect(errorDesc.id).toBe('error-description');
+      expect(errorDesc.getAttribute('role')).toBe('alert');
+      expect(errorCat.id).toBe('error-category');
+      expect(errorCat.getAttribute('role')).toBe('alert');
+      expect(errorAmt.id).toBe('error-amount');
+      expect(errorAmt.getAttribute('role')).toBe('alert');
+      expect(errorDate.id).toBe('error-date');
+      expect(errorDate.getAttribute('role')).toBe('alert');
+      expect(errorAy.id).toBe('error-academic_year');
+      expect(errorAy.getAttribute('role')).toBe('alert');
+
+      expect(screen.getByTestId('description-input').getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByTestId('description-input').getAttribute('aria-describedby')).toBe('error-description');
+
+      expect(screen.getByTestId('category-input').getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByTestId('category-input').getAttribute('aria-describedby')).toBe('error-category');
+
+      expect(screen.getByTestId('amount-input').getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByTestId('amount-input').getAttribute('aria-describedby')).toBe('amount-hint error-amount');
+
+      expect(screen.getByTestId('date-input').getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByTestId('date-input').getAttribute('aria-describedby')).toBe('date-hint error-date');
+
+      expect(screen.getByTestId('academic-year-input').getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByTestId('academic-year-input').getAttribute('aria-describedby')).toBe('academic_year-hint error-academic_year');
+
+      // Focus moves to the first invalid control in DOM order (description)
+      expect(document.activeElement).toBe(screen.getByTestId('description-input'));
+    });
+
+    it('clears error ID and resets aria-invalid on edit while preserving persistent hint IDs', async () => {
+      render(<EntryForm />);
+
+      fireEvent.click(screen.getByTestId('submit-form-button'));
+
+      await screen.findByTestId('error-description');
+      await screen.findByTestId('error-amount');
+
+      const descInput = screen.getByTestId('description-input');
+      const amountInput = screen.getByTestId('amount-input');
+
+      expect(descInput.getAttribute('aria-describedby')).toBe('error-description');
+      expect(amountInput.getAttribute('aria-describedby')).toBe('amount-hint error-amount');
+
+      // Edit description -> error cleared and aria-describedby removed
+      fireEvent.change(descInput, { target: { value: 'Venue Rental' } });
+      expect(screen.queryByTestId('error-description')).toBeNull();
+      expect(descInput.getAttribute('aria-invalid')).toBe('false');
+      expect(descInput.getAttribute('aria-describedby')).toBeNull();
+
+      // Edit amount -> error cleared, persistent hint preserved
+      fireEvent.change(amountInput, { target: { value: '250.00' } });
+      expect(screen.queryByTestId('error-amount')).toBeNull();
+      expect(amountInput.getAttribute('aria-invalid')).toBe('false');
+      expect(amountInput.getAttribute('aria-describedby')).toBe('amount-hint');
+    });
+
+    it('focuses the first invalid field in DOM order on client validation failure', async () => {
+      render(<EntryForm />);
+
+      fireEvent.change(screen.getByTestId('description-input'), { target: { value: 'Sound System' } });
+      fireEvent.change(screen.getByTestId('category-input'), { target: { value: 'Events' } });
+      fireEvent.change(screen.getByTestId('amount-input'), { target: { value: '0' } });
+      fireEvent.change(screen.getByTestId('academic-year-input'), { target: { value: 'bad' } });
+
+      fireEvent.click(screen.getByTestId('submit-form-button'));
+
+      await screen.findByTestId('error-amount');
+      expect(document.activeElement).toBe(screen.getByTestId('amount-input'));
+    });
+
+    it('focuses the first invalid field on server validation failure including active type radio button', async () => {
+      (createEntry as ReturnType<typeof vi.fn>).mockResolvedValue({
+        success: false,
+        error: 'Server validation failed.',
+        validationErrors: {
+          semester: ['Invalid semester.'],
+          type: ['Invalid transaction type.'],
+        },
+      });
+
+      render(<EntryForm />);
+
+      // Select income so income radio is active
+      fireEvent.click(screen.getByTestId('type-toggle-income'));
+      fireEvent.change(screen.getByTestId('description-input'), { target: { value: 'Ticket Sales' } });
+      fireEvent.change(screen.getByTestId('category-input'), { target: { value: 'Events' } });
+      fireEvent.change(screen.getByTestId('amount-input'), { target: { value: '500' } });
+
+      fireEvent.click(screen.getByTestId('submit-form-button'));
+
+      const errorType = await screen.findByTestId('error-type');
+      const errorSemester = await screen.findByTestId('error-semester');
+
+      expect(errorType.id).toBe('error-type');
+      expect(errorType.getAttribute('role')).toBe('alert');
+      expect(errorSemester.id).toBe('error-semester');
+      expect(errorSemester.getAttribute('role')).toBe('alert');
+
+      const typeGroup = screen.getByRole('radiogroup', { name: 'Transaction Type' });
+      expect(typeGroup.getAttribute('aria-invalid')).toBe('true');
+      expect(typeGroup.getAttribute('aria-describedby')).toBe('error-type');
+
+      expect(screen.getByTestId('semester-input').getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByTestId('semester-input').getAttribute('aria-describedby')).toBe('error-semester');
+
+      // DOM order puts type before semester, so active income radio gets focus
+      expect(document.activeElement).toBe(screen.getByTestId('type-toggle-income'));
+    });
+
+    it('fails safely without throwing when server validation returns an unknown field key', async () => {
+      (createEntry as ReturnType<typeof vi.fn>).mockResolvedValue({
+        success: false,
+        error: 'Validation failed on unknown field.',
+        validationErrors: {
+          nonexistent_field: ['Unexpected error'],
+        },
+      });
+
+      render(<EntryForm />);
+
+      fireEvent.change(screen.getByTestId('description-input'), { target: { value: 'Ticket Sales' } });
+      fireEvent.change(screen.getByTestId('category-input'), { target: { value: 'Events' } });
+      fireEvent.change(screen.getByTestId('amount-input'), { target: { value: '500' } });
+
+      fireEvent.click(screen.getByTestId('submit-form-button'));
+
+      const serverErr = await screen.findByTestId('form-server-error');
+      expect(serverErr.getAttribute('role')).toBe('alert');
+      expect(serverErr.textContent).toContain('Validation failed on unknown field.');
+    });
+  });
 });

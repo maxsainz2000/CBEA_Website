@@ -1,9 +1,26 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { BudgetEntry, BudgetEntrySchema } from '@/lib/types';
 import { createEntry, updateEntry } from '@/app/actions/entries';
+
+const FIELD_ORDER = [
+  'type',
+  'description',
+  'category',
+  'amount',
+  'date',
+  'semester',
+  'academic_year',
+] as const;
+
+type ValidatedField = (typeof FIELD_ORDER)[number];
+
+function buildDescribedBy(...ids: Array<string | false | null | undefined>): string | undefined {
+  const value = ids.filter(Boolean).join(' ');
+  return value || undefined;
+}
 
 // Form initial data: amount is in decimal pesos (user-facing), NOT centavos.
 // This is distinct from BudgetEntry (which stores amount as integer centavos).
@@ -43,6 +60,34 @@ export default function EntryForm({ initialData }: EntryFormProps) {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const incomeRadioRef = useRef<HTMLButtonElement>(null);
+  const expenseRadioRef = useRef<HTMLButtonElement>(null);
+  const descriptionRef = useRef<HTMLInputElement>(null);
+  const categoryRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const semesterRef = useRef<HTMLSelectElement>(null);
+  const academicYearRef = useRef<HTMLInputElement>(null);
+
+  const focusFirstInvalidField = (errors: Record<string, string>) => {
+    const controlRefs: Record<ValidatedField, HTMLElement | null> = {
+      type: formData.type === 'income' ? incomeRadioRef.current : expenseRadioRef.current,
+      description: descriptionRef.current,
+      category: categoryRef.current,
+      amount: amountRef.current,
+      date: dateRef.current,
+      semester: semesterRef.current,
+      academic_year: academicYearRef.current,
+    };
+
+    for (const field of FIELD_ORDER) {
+      if (errors[field]) {
+        controlRefs[field]?.focus();
+        return;
+      }
+    }
+  };
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -106,6 +151,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
         }
       }
       setValidationErrors(fieldErrors);
+      focusFirstInvalidField(fieldErrors);
       return;
     }
 
@@ -128,6 +174,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
             serverValErrors[key] = val.join(', ');
           }
           setValidationErrors(serverValErrors);
+          focusFirstInvalidField(serverValErrors);
         }
         setServerError(response.error || 'Failed to submit the form.');
       }
@@ -140,9 +187,14 @@ export default function EntryForm({ initialData }: EntryFormProps) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-lg bg-surface p-lg w-full min-w-[300px] max-w-xl mx-auto" data-testid="entry-form">
-      <h2 className="font-headline-md text-headline-md text-on-background select-none">
-        {initialData ? 'Edit Budget Record' : 'Add New Budget Record'}
-      </h2>
+      <div className="flex flex-col gap-xs">
+        <h2 className="font-headline-md text-headline-md text-on-background select-none">
+          {initialData ? 'Edit Budget Record' : 'Add New Budget Record'}
+        </h2>
+        <p className="font-caption text-caption text-tertiary">
+          Fields marked with <span aria-hidden="true" className="text-error">*</span> are required.
+        </p>
+      </div>
 
       {serverError && (
         <div role="alert" className="p-sm bg-surface border-l-4 border-error text-error font-body-sm text-body-sm select-none" data-testid="form-server-error">
@@ -152,12 +204,19 @@ export default function EntryForm({ initialData }: EntryFormProps) {
 
       {/* Field: Type (Income/Expense toggle) */}
       <div className="flex flex-col gap-xs">
-        <fieldset role="radiogroup" aria-label="Transaction Type" className="border-0 p-0 m-0">
+        <fieldset
+          role="radiogroup"
+          aria-label="Transaction Type"
+          aria-invalid={Boolean(validationErrors.type)}
+          aria-describedby={buildDescribedBy(validationErrors.type && 'error-type')}
+          className="border-0 p-0 m-0"
+        >
           <legend className="font-label-caps text-label-caps text-secondary uppercase tracking-label-caps select-none mb-xs">
             Transaction Type
           </legend>
           <div className="grid grid-cols-2 gap-0 border border-outline h-12">
             <button
+              ref={incomeRadioRef}
               type="button"
               role="radio"
               aria-checked={formData.type === 'income'}
@@ -174,6 +233,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
               INCOME
             </button>
             <button
+              ref={expenseRadioRef}
               type="button"
               role="radio"
               aria-checked={formData.type === 'expense'}
@@ -192,7 +252,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
           </div>
         </fieldset>
         {validationErrors.type && (
-          <span className="font-caption text-caption text-error" data-testid="error-type">
+          <span id="error-type" role="alert" className="font-caption text-caption text-error" data-testid="error-type">
             {validationErrors.type}
           </span>
         )}
@@ -201,20 +261,24 @@ export default function EntryForm({ initialData }: EntryFormProps) {
       {/* Field: Description */}
       <div className="flex flex-col gap-xs">
         <label htmlFor="description" className="font-label-caps text-label-caps text-secondary uppercase tracking-label-caps select-none">
-          Description
+          Description <span aria-hidden="true" className="text-error">*</span>
         </label>
         <input
+          ref={descriptionRef}
           id="description"
           name="description"
           type="text"
           value={formData.description}
           onChange={handleChange}
+          aria-required="true"
+          aria-invalid={Boolean(validationErrors.description)}
+          aria-describedby={buildDescribedBy(validationErrors.description && 'error-description')}
           className={`input-underline ${validationErrors.description ? 'input-underline-error' : ''}`}
           placeholder="e.g. Acquaintance Party Ticket Sales"
           data-testid="description-input"
         />
         {validationErrors.description && (
-          <span className="font-caption text-caption text-error" data-testid="error-description">
+          <span id="error-description" role="alert" className="font-caption text-caption text-error" data-testid="error-description">
             {validationErrors.description}
           </span>
         )}
@@ -223,20 +287,24 @@ export default function EntryForm({ initialData }: EntryFormProps) {
       {/* Field: Category */}
       <div className="flex flex-col gap-xs">
         <label htmlFor="category" className="font-label-caps text-label-caps text-secondary uppercase tracking-label-caps select-none">
-          Category
+          Category <span aria-hidden="true" className="text-error">*</span>
         </label>
         <input
+          ref={categoryRef}
           id="category"
           name="category"
           type="text"
           value={formData.category}
           onChange={handleChange}
+          aria-required="true"
+          aria-invalid={Boolean(validationErrors.category)}
+          aria-describedby={buildDescribedBy(validationErrors.category && 'error-category')}
           className={`input-underline ${validationErrors.category ? 'input-underline-error' : ''}`}
           placeholder="e.g. Ticket Sales"
           data-testid="category-input"
         />
         {validationErrors.category && (
-          <span className="font-caption text-caption text-error" data-testid="error-category">
+          <span id="error-category" role="alert" className="font-caption text-caption text-error" data-testid="error-category">
             {validationErrors.category}
           </span>
         )}
@@ -245,9 +313,10 @@ export default function EntryForm({ initialData }: EntryFormProps) {
       {/* Field: Amount */}
       <div className="flex flex-col gap-xs">
         <label htmlFor="amount" className="font-label-caps text-label-caps text-secondary uppercase tracking-label-caps select-none">
-          Amount (PHP)
+          Amount (PHP) <span aria-hidden="true" className="text-error">*</span>
         </label>
         <input
+          ref={amountRef}
           id="amount"
           name="amount"
           type="number"
@@ -255,12 +324,18 @@ export default function EntryForm({ initialData }: EntryFormProps) {
           min="0.01"
           value={formData.amount}
           onChange={handleChange}
+          aria-required="true"
+          aria-invalid={Boolean(validationErrors.amount)}
+          aria-describedby={buildDescribedBy('amount-hint', validationErrors.amount && 'error-amount')}
           className={`input-underline ${validationErrors.amount ? 'input-underline-error' : ''}`}
           placeholder="e.g. 1500.50"
           data-testid="amount-input"
         />
+        <p id="amount-hint" className="font-caption text-caption text-tertiary">
+          Enter decimal pesos with up to 2 decimal places (e.g. 1500.50).
+        </p>
         {validationErrors.amount && (
-          <span className="font-caption text-caption text-error" data-testid="error-amount">
+          <span id="error-amount" role="alert" className="font-caption text-caption text-error" data-testid="error-amount">
             {validationErrors.amount}
           </span>
         )}
@@ -269,19 +344,26 @@ export default function EntryForm({ initialData }: EntryFormProps) {
       {/* Field: Date */}
       <div className="flex flex-col gap-xs">
         <label htmlFor="date" className="font-label-caps text-label-caps text-secondary uppercase tracking-label-caps select-none">
-          Transaction Date
+          Transaction Date <span aria-hidden="true" className="text-error">*</span>
         </label>
         <input
+          ref={dateRef}
           id="date"
           name="date"
           type="date"
           value={formData.date}
           onChange={handleChange}
+          aria-required="true"
+          aria-invalid={Boolean(validationErrors.date)}
+          aria-describedby={buildDescribedBy('date-hint', validationErrors.date && 'error-date')}
           className={`input-underline ${validationErrors.date ? 'input-underline-error' : ''}`}
           data-testid="date-input"
         />
+        <p id="date-hint" className="font-caption text-caption text-tertiary">
+          Use YYYY-MM-DD format (e.g. 2025-10-10).
+        </p>
         {validationErrors.date && (
-          <span className="font-caption text-caption text-error" data-testid="error-date">
+          <span id="error-date" role="alert" className="font-caption text-caption text-error" data-testid="error-date">
             {validationErrors.date}
           </span>
         )}
@@ -291,13 +373,17 @@ export default function EntryForm({ initialData }: EntryFormProps) {
       <div className="grid grid-cols-2 gap-md">
         <div className="flex flex-col gap-xs">
           <label htmlFor="semester" className="font-label-caps text-label-caps text-secondary uppercase tracking-label-caps select-none">
-            Semester
+            Semester <span aria-hidden="true" className="text-error">*</span>
           </label>
           <select
+            ref={semesterRef}
             id="semester"
             name="semester"
             value={formData.semester}
             onChange={handleChange}
+            aria-required="true"
+            aria-invalid={Boolean(validationErrors.semester)}
+            aria-describedby={buildDescribedBy(validationErrors.semester && 'error-semester')}
             className={`input-underline bg-transparent outline-none ${validationErrors.semester ? 'input-underline-error' : ''}`}
             data-testid="semester-input"
           >
@@ -306,7 +392,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
             <option value="Summer">Summer</option>
           </select>
           {validationErrors.semester && (
-            <span className="font-caption text-caption text-error" data-testid="error-semester">
+            <span id="error-semester" role="alert" className="font-caption text-caption text-error" data-testid="error-semester">
               {validationErrors.semester}
             </span>
           )}
@@ -314,20 +400,27 @@ export default function EntryForm({ initialData }: EntryFormProps) {
 
         <div className="flex flex-col gap-xs">
           <label htmlFor="academic_year" className="font-label-caps text-label-caps text-secondary uppercase tracking-label-caps select-none">
-            Academic Year
+            Academic Year <span aria-hidden="true" className="text-error">*</span>
           </label>
           <input
+            ref={academicYearRef}
             id="academic_year"
             name="academic_year"
             type="text"
             value={formData.academic_year}
             onChange={handleChange}
+            aria-required="true"
+            aria-invalid={Boolean(validationErrors.academic_year)}
+            aria-describedby={buildDescribedBy('academic_year-hint', validationErrors.academic_year && 'error-academic_year')}
             className={`input-underline ${validationErrors.academic_year ? 'input-underline-error' : ''}`}
             placeholder="e.g. 2025-2026"
             data-testid="academic-year-input"
           />
+          <p id="academic_year-hint" className="font-caption text-caption text-tertiary">
+            Use YYYY-YYYY format (e.g. 2025-2026).
+          </p>
           {validationErrors.academic_year && (
-            <span className="font-caption text-caption text-error" data-testid="error-academic-year">
+            <span id="error-academic_year" role="alert" className="font-caption text-caption text-error" data-testid="error-academic-year">
               {validationErrors.academic_year}
             </span>
           )}
