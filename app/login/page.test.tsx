@@ -36,6 +36,10 @@ describe('LoginPage Component', () => {
     expect(screen.getByTestId('email-input')).toBeDefined();
     expect(screen.getByTestId('password-input')).toBeDefined();
     expect(screen.getByTestId('login-submit-button')).toBeDefined();
+
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.getAttribute('tabindex')).toBe('-1');
   });
 
   it('shows error message if form is submitted with empty fields', async () => {

@@ -1,6 +1,6 @@
 import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import Homepage, { HomepageContent } from './page';
+import Homepage, { HomepageContent, metadata } from './page';
 import { getEntries, getSummaryStats, getSemesters, getCategories, getLastUpdatedDate } from '@/lib/data/entries';
 
 vi.mock('next/navigation', () => ({
@@ -33,6 +33,10 @@ describe('Homepage Component', () => {
     mockGetLastUpdatedDate.mockResolvedValue('2026-07-20T00:00:00Z');
   });
 
+  it('exports route metadata with unique title', () => {
+    expect(metadata.title).toBe('Budget Transparency | CBEA Budget Transparency Portal');
+  });
+
   it('renders synchronous Homepage wrapper with Title and fallback loader', async () => {
     mockGetSemesters.mockResolvedValue({ status: 'ok', data: [] });
     mockGetEntries.mockResolvedValue({ status: 'ok', data: { entries: [], totalCount: 0, hasMore: false } });
@@ -45,6 +49,10 @@ describe('Homepage Component', () => {
     
     expect(screen.getByText('Public Transparency Portal')).toBeDefined();
     expect(screen.getByText('CBEA Student Council Budget Transparency')).toBeDefined();
+
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.getAttribute('tabindex')).toBe('-1');
   });
 });
 

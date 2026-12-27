@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import AdminPage from './page';
+import AdminPage, { metadata } from './page';
 import { getOfficer } from '@/lib/auth/session';
 import { getEntries, getSummaryStats, getSemesters, getLastUpdatedDate } from '@/lib/data/entries';
 import { redirect } from 'next/navigation';
@@ -38,6 +38,10 @@ describe('AdminPage Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetLastUpdatedDate.mockResolvedValue('2026-07-20T00:00:00Z');
+  });
+
+  it('exports route metadata with unique title', () => {
+    expect(metadata.title).toBe('Officer Dashboard');
   });
 
   it('redirects to /login when unauthenticated', async () => {
@@ -110,6 +114,10 @@ describe('AdminPage Component', () => {
     
     // Verify entry table items
     expect(screen.getByText('Office Supplies Purchase')).toBeDefined();
+
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.getAttribute('tabindex')).toBe('-1');
   });
 
   it('renders error banner when getSemesters fails', async () => {
@@ -129,6 +137,10 @@ describe('AdminPage Component', () => {
     render(jsx);
 
     expect(screen.getByText('Failed to load semesters.')).toBeDefined();
+
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.getAttribute('tabindex')).toBe('-1');
   });
 
   it('renders error banner when entries or statistics fetch fails', async () => {
@@ -158,5 +170,9 @@ describe('AdminPage Component', () => {
     render(jsx);
 
     expect(screen.getByText("We couldn't load budget data. Please try again later.")).toBeDefined();
+
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.getAttribute('tabindex')).toBe('-1');
   });
 });

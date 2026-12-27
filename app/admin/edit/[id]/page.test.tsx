@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import EditEntryPage from './page';
+import EditEntryPage, { metadata } from './page';
 import { getOfficer } from '@/lib/auth/session';
 import { redirect, notFound } from 'next/navigation';
 
@@ -50,6 +50,10 @@ const mockGetOfficer = vi.mocked(getOfficer);
 describe('EditEntryPage Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('exports route metadata with unique title', () => {
+    expect(metadata.title).toBe('Modify Entry');
   });
 
   it('redirects to /login when unauthenticated', async () => {
@@ -143,5 +147,9 @@ describe('EditEntryPage Component', () => {
     expect((screen.getByTestId('description-input') as HTMLInputElement).value).toBe('Semester Membership Fees');
     expect((screen.getByTestId('amount-input') as HTMLInputElement).value).toBe('250'); // 25000 cents -> 250 pesos
     expect((screen.getByTestId('notes-input') as HTMLTextAreaElement).value).toBe('Pre-populated notes');
+
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.getAttribute('tabindex')).toBe('-1');
   });
 });

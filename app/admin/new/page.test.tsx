@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import NewEntryPage from './page';
+import NewEntryPage, { metadata } from './page';
 import { getOfficer } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
 
@@ -25,6 +25,10 @@ describe('NewEntryPage Component', () => {
     vi.clearAllMocks();
   });
 
+  it('exports route metadata with unique title', () => {
+    expect(metadata.title).toBe('Create Entry');
+  });
+
   it('redirects to /login when unauthenticated', async () => {
     mockGetOfficer.mockResolvedValue(null);
 
@@ -47,5 +51,9 @@ describe('NewEntryPage Component', () => {
     expect(screen.getByText('Add New Budget Record')).toBeDefined();
     expect(screen.getByTestId('description-input')).toBeDefined();
     expect(screen.getByTestId('submit-form-button')).toBeDefined();
+
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.getAttribute('tabindex')).toBe('-1');
   });
 });
