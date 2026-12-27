@@ -174,22 +174,27 @@
   color: var(--color-on-background);
   font-family: var(--font-headline-sm);
   font-size: var(--text-headline-sm);
-  font-weight: var(--font-weight-headline-sm);
+  font-weight: 500;
   line-height: var(--leading-headline-sm);
   padding: var(--spacing-sm) 0;
   height: var(--spacing-touch-target);
   display: inline-flex;
   align-items: center;
   border: 0;
+  border-bottom: 3px solid transparent;
   background: transparent;
   cursor: pointer;
-  transition: color 150ms ease-out;
+  transition: color 150ms ease-out, border-color 150ms ease-out;
 }
 .pivot-tab:hover { color: var(--color-primary); }
-.pivot-tab-active { color: var(--color-primary); }
+.pivot-tab-active {
+  color: var(--color-primary);
+  font-weight: 700;
+  border-bottom-color: var(--color-primary);
+}
 .pivot-tab:focus-visible {
   outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 /* ============================================================

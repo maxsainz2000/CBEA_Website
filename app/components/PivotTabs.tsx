@@ -1,7 +1,5 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
-
 export interface TabItem {
   id: string;
   label: string;
@@ -11,11 +9,17 @@ interface PivotTabsProps {
   tabs: (string | TabItem)[];
   activeTab: string;
   onTabChange: (tabId: string) => void;
+  ariaLabel?: string;
+  mode?: 'navigation' | 'selection';
 }
 
-export default function PivotTabs({ tabs, activeTab, onTabChange }: PivotTabsProps) {
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-
+export default function PivotTabs({
+  tabs,
+  activeTab,
+  onTabChange,
+  ariaLabel = 'Semester navigation',
+  mode = 'navigation',
+}: PivotTabsProps) {
   // Normalize tabs to TabItem interface
   const normalizedTabs: TabItem[] = tabs.map((tab) => {
     if (typeof tab === 'string') {
@@ -26,60 +30,18 @@ export default function PivotTabs({ tabs, activeTab, onTabChange }: PivotTabsPro
 
   const shouldRenderDropdown = normalizedTabs.length > 7;
 
-  // Sync ref array length
-  useEffect(() => {
-    tabRefs.current = tabRefs.current.slice(0, normalizedTabs.length);
-  }, [normalizedTabs]);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const currentIndex = normalizedTabs.findIndex((t) => t.id === activeTab);
-    if (currentIndex === -1) return;
-
-    let nextIndex = currentIndex;
-
-    switch (e.key) {
-      case 'ArrowRight':
-      case 'ArrowDown':
-        nextIndex = (currentIndex + 1) % normalizedTabs.length;
-        e.preventDefault();
-        break;
-      case 'ArrowLeft':
-      case 'ArrowUp':
-        nextIndex = (currentIndex - 1 + normalizedTabs.length) % normalizedTabs.length;
-        e.preventDefault();
-        break;
-      case 'Home':
-        nextIndex = 0;
-        e.preventDefault();
-        break;
-      case 'End':
-        nextIndex = normalizedTabs.length - 1;
-        e.preventDefault();
-        break;
-      default:
-        return;
-    }
-
-    if (nextIndex !== currentIndex) {
-      const nextTab = normalizedTabs[nextIndex];
-      onTabChange(nextTab.id);
-      
-      // Focus the newly active tab before the next paint
-      const elementToFocus = tabRefs.current[nextIndex];
-      if (elementToFocus) {
-        requestAnimationFrame(() => elementToFocus.focus());
-      }
-    }
-  };
-
   if (shouldRenderDropdown) {
     return (
-      <div className="w-full">
+      <nav
+        className="w-full"
+        aria-label={ariaLabel}
+        data-testid="pivot-tabs-container"
+      >
         <select
           className="input-underline cursor-pointer py-xs"
           value={activeTab}
           onChange={(e) => onTabChange(e.target.value)}
-          aria-label="Navigation Pivot Select"
+          aria-label={ariaLabel}
           data-testid="pivot-select"
         >
           {normalizedTabs.map((tab) => (
@@ -88,38 +50,36 @@ export default function PivotTabs({ tabs, activeTab, onTabChange }: PivotTabsPro
             </option>
           ))}
         </select>
-      </div>
+      </nav>
     );
   }
 
   return (
-    <div
+    <nav
       className="flex items-center gap-md border-b border-outline overflow-x-auto w-full"
-      role="tablist"
-      aria-label="Navigation Pivots"
-      onKeyDown={handleKeyDown}
+      aria-label={ariaLabel}
       data-testid="pivot-tabs-container"
     >
-      {normalizedTabs.map((tab, index) => {
+      {normalizedTabs.map((tab) => {
         const isActive = tab.id === activeTab;
+        const activeAriaProps =
+          mode === 'selection'
+            ? { 'aria-pressed': isActive }
+            : { 'aria-current': isActive ? ('page' as const) : undefined };
+
         return (
           <button
             key={tab.id}
-            ref={(el) => {
-              tabRefs.current[index] = el;
-            }}
             onClick={() => onTabChange(tab.id)}
-            className={`pivot-tab focus:outline-none ${isActive ? 'pivot-tab-active' : ''}`}
-            role="tab"
-            aria-selected={isActive}
-            tabIndex={isActive ? 0 : -1}
+            className={`pivot-tab${isActive ? ' pivot-tab-active' : ''}`}
             type="button"
             data-testid={`pivot-tab-${tab.id}`}
+            {...activeAriaProps}
           >
             {tab.label}
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 }

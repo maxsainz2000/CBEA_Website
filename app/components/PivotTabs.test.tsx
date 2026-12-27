@@ -1,17 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
+import { expect, test, describe, vi } from 'vitest';
 import PivotTabs from './PivotTabs';
 import '@testing-library/jest-dom';
 
 describe('PivotTabs Component', () => {
-  beforeEach(() => {
-    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => fn(0));
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   const fiveTabs = [
     { id: '1', label: 'Tab 1' },
     { id: '2', label: 'Tab 2' },
@@ -31,100 +23,136 @@ describe('PivotTabs Component', () => {
     { id: '8', label: 'Tab 8' },
   ];
 
-  test('renders flat buttons when <= 7 tabs are provided', () => {
+  test('renders a semantic nav landmark with native buttons and no tab roles when <= 7 items are provided', () => {
     const handleTabChange = vi.fn();
     render(<PivotTabs tabs={fiveTabs} activeTab="1" onTabChange={handleTabChange} />);
 
-    // Assert buttons render
-    const buttons = screen.getAllByRole('tab');
+    const nav = screen.getByRole('navigation', { name: 'Semester navigation' });
+    expect(nav).toBeInTheDocument();
+    expect(nav.tagName).toBe('NAV');
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+
+    const buttons = screen.getAllByRole('button');
     expect(buttons).toHaveLength(5);
+    buttons.forEach((button) => {
+      expect(button).toHaveAttribute('type', 'button');
+      expect(button).not.toHaveAttribute('role');
+      expect(button).not.toHaveAttribute('aria-selected');
+      expect(button).not.toHaveAttribute('tabindex');
+      expect(button.className).not.toContain('focus:outline-none');
+    });
     expect(screen.queryByTestId('pivot-select')).toBeNull();
   });
 
-  test('renders select dropdown instead of buttons when > 7 tabs are provided', () => {
+  test('supports a custom ariaLabel prop on the nav landmark', () => {
+    const handleTabChange = vi.fn();
+    render(
+      <PivotTabs
+        tabs={fiveTabs}
+        activeTab="1"
+        onTabChange={handleTabChange}
+        ariaLabel="Academic term navigation"
+      />
+    );
+
+    expect(
+      screen.getByRole('navigation', { name: 'Academic term navigation' })
+    ).toBeInTheDocument();
+  });
+
+  test('renders select dropdown inside a nav landmark when > 7 items are provided', () => {
     const handleTabChange = vi.fn();
     render(<PivotTabs tabs={eightTabs} activeTab="1" onTabChange={handleTabChange} />);
 
-    // Assert dropdown renders
+    const nav = screen.getByRole('navigation', { name: 'Semester navigation' });
+    expect(nav).toBeInTheDocument();
+
     const select = screen.getByTestId('pivot-select');
-    expect(select).not.toBeNull();
+    expect(nav).toContainElement(select);
+    expect(select).toHaveAccessibleName('Semester navigation');
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryAllByRole('tab')).toHaveLength(0);
+
+    fireEvent.change(select, { target: { value: '4' } });
+    expect(handleTabChange).toHaveBeenCalledWith('4');
   });
 
-  test('applies .pivot-tab-active and aria-selected to the active tab button', () => {
+  test('applies .pivot-tab-active and aria-current="page" only to the active button', () => {
     const handleTabChange = vi.fn();
     render(<PivotTabs tabs={fiveTabs} activeTab="3" onTabChange={handleTabChange} />);
 
-    const buttons = screen.getAllByRole('tab');
-    
+    const buttons = screen.getAllByRole('button');
+
     // Tab 3 is index 2
-    const activeTabButton = buttons[2];
-    expect(activeTabButton.className).toContain('pivot-tab-active');
-    expect(activeTabButton.getAttribute('aria-selected')).toBe('true');
+    const activeButton = buttons[2];
+    expect(activeButton).toHaveClass('pivot-tab-active');
+    expect(activeButton).toHaveAttribute('aria-current', 'page');
+    expect(activeButton).not.toHaveAttribute('aria-selected');
 
-    // Other tabs should not be active
-    const inactiveTabButton = buttons[0];
-    expect(inactiveTabButton.className).not.toContain('pivot-tab-active');
-    expect(inactiveTabButton.getAttribute('aria-selected')).toBe('false');
+    // Other buttons should not be active and must omit aria-current
+    const inactiveButton = buttons[0];
+    expect(inactiveButton).not.toHaveClass('pivot-tab-active');
+    expect(inactiveButton).not.toHaveAttribute('aria-current');
+    expect(inactiveButton).not.toHaveAttribute('aria-selected');
   });
 
-  test('moves focus to next tab on ArrowRight', () => {
+  test('supports optional selection mode using aria-pressed instead of aria-current', () => {
+    const handleTabChange = vi.fn();
+    render(
+      <PivotTabs
+        tabs={fiveTabs}
+        activeTab="2"
+        onTabChange={handleTabChange}
+        mode="selection"
+      />
+    );
+
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(buttons[1]).not.toHaveAttribute('aria-current');
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
+    expect(buttons[0]).not.toHaveAttribute('aria-current');
+  });
+
+  test('calls onTabChange when a semester button is clicked', () => {
     const handleTabChange = vi.fn();
     render(<PivotTabs tabs={fiveTabs} activeTab="1" onTabChange={handleTabChange} />);
 
-    const tab1 = screen.getByTestId('pivot-tab-1');
-    tab1.focus();
-    fireEvent.keyDown(tab1, { key: 'ArrowRight' });
+    const tab3 = screen.getByTestId('pivot-tab-3');
+    fireEvent.click(tab3);
 
-    expect(handleTabChange).toHaveBeenCalledWith('2');
-    expect(screen.getByTestId('pivot-tab-2')).toHaveFocus();
+    expect(handleTabChange).toHaveBeenCalledTimes(1);
+    expect(handleTabChange).toHaveBeenCalledWith('3');
   });
 
-  test('wraps focus to first tab on ArrowRight from last tab', () => {
-    const handleTabChange = vi.fn();
-    render(<PivotTabs tabs={fiveTabs} activeTab="5" onTabChange={handleTabChange} />);
-
-    const tab5 = screen.getByTestId('pivot-tab-5');
-    tab5.focus();
-    fireEvent.keyDown(tab5, { key: 'ArrowRight' });
-
-    expect(handleTabChange).toHaveBeenCalledWith('1');
-    expect(screen.getByTestId('pivot-tab-1')).toHaveFocus();
-  });
-
-  test('wraps focus to last tab on ArrowLeft from first tab', () => {
+  test('keeps all buttons in natural Tab order and allows focusing any button', () => {
     const handleTabChange = vi.fn();
     render(<PivotTabs tabs={fiveTabs} activeTab="1" onTabChange={handleTabChange} />);
 
-    const tab1 = screen.getByTestId('pivot-tab-1');
-    tab1.focus();
-    fireEvent.keyDown(tab1, { key: 'ArrowLeft' });
-
-    expect(handleTabChange).toHaveBeenCalledWith('5');
-    expect(screen.getByTestId('pivot-tab-5')).toHaveFocus();
+    const buttons = screen.getAllByRole('button');
+    for (const button of buttons) {
+      expect(button.tabIndex).toBe(0);
+      button.focus();
+      expect(button).toHaveFocus();
+    }
   });
 
-  test('moves focus to first tab on Home', () => {
+  test('does not intercept ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, or End keys', () => {
     const handleTabChange = vi.fn();
     render(<PivotTabs tabs={fiveTabs} activeTab="3" onTabChange={handleTabChange} />);
 
     const tab3 = screen.getByTestId('pivot-tab-3');
     tab3.focus();
-    fireEvent.keyDown(tab3, { key: 'Home' });
 
-    expect(handleTabChange).toHaveBeenCalledWith('1');
-    expect(screen.getByTestId('pivot-tab-1')).toHaveFocus();
-  });
+    for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      const notPrevented = tab3.dispatchEvent(event);
+      expect(notPrevented).toBe(true);
+      expect(event.defaultPrevented).toBe(false);
+    }
 
-  test('moves focus to last tab on End', () => {
-    const handleTabChange = vi.fn();
-    render(<PivotTabs tabs={fiveTabs} activeTab="3" onTabChange={handleTabChange} />);
-
-    const tab3 = screen.getByTestId('pivot-tab-3');
-    tab3.focus();
-    fireEvent.keyDown(tab3, { key: 'End' });
-
-    expect(handleTabChange).toHaveBeenCalledWith('5');
-    expect(screen.getByTestId('pivot-tab-5')).toHaveFocus();
+    expect(handleTabChange).not.toHaveBeenCalled();
+    expect(tab3).toHaveFocus();
   });
 });
