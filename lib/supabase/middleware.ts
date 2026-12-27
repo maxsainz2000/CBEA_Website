@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { applySecurityHeaders } from '@/lib/security/headers'
 
 function copyCookies(from: NextResponse, to: NextResponse) {
   from.cookies.getAll().forEach((cookie) => {
@@ -72,7 +73,7 @@ export async function updateSession(request: NextRequest) {
     const response = NextResponse.redirect(redirectUrl)
     // Copy cookies to redirect response to persist the updated session if any
     copyCookies(supabaseResponse, response)
-    return response
+    return applySecurityHeaders(response, request)
   }
 
   if (isLoginPage && user) {
@@ -82,8 +83,8 @@ export async function updateSession(request: NextRequest) {
     const response = NextResponse.redirect(redirectUrl)
     // Copy cookies to redirect response
     copyCookies(supabaseResponse, response)
-    return response
+    return applySecurityHeaders(response, request)
   }
 
-  return supabaseResponse
+  return applySecurityHeaders(supabaseResponse, request)
 }
