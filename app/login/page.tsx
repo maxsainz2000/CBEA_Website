@@ -65,7 +65,7 @@ export default function LoginPage() {
       <main className="flex-1 flex items-center justify-center px-margin-mobile md:px-margin py-lg">
         <div className="w-full max-w-[360px] flex flex-col gap-lg animate-slide-in-fade">
           <header className="flex flex-col gap-xs mb-sm">
-            <span className="font-label-caps text-label-caps text-primary uppercase tracking-label-caps select-none">
+            <span className="font-label-caps text-label-caps text-primary-text uppercase tracking-label-caps select-none">
               Authorized Personnel Only
             </span>
             <h1 className="font-headline-lg text-headline-lg font-light text-on-background leading-headline-lg">
