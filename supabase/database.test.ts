@@ -221,6 +221,46 @@ describe('Database Schema & Migration Setup', () => {
     expect(result.rows.length).toBe(1);
   });
 
+  it('should have composite index for getLastUpdatedDate query pattern', async () => {
+    const result = await db.query(`
+      SELECT indexname FROM pg_indexes
+      WHERE tablename = 'budget_entries' AND indexname = 'budget_entries_semester_updated_at_idx'
+    `);
+    expect(result.rows.length).toBe(1);
+  });
+
+  it('should use budget_entries_semester_updated_at_idx for getLastUpdatedDate query', async () => {
+    await db.exec(`
+      INSERT INTO public.budget_entries (type, description, category, amount, date, semester, academic_year, entered_by, updated_at)
+      SELECT
+        CASE WHEN g % 2 = 0 THEN 'income'::public.entry_type ELSE 'expense'::public.entry_type END,
+        'Perf Entry ' || g,
+        'Category ' || (g % 10),
+        (g % 1000) + 1,
+        DATE '2025-01-01' + (g % 365),
+        (ARRAY['1st Sem', '2nd Sem', 'Summer'])[(g % 3) + 1],
+        '2025-2026',
+        'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001',
+        TIMESTAMPTZ '2025-01-01 00:00:00+00' + (g * INTERVAL '1 minute')
+      FROM generate_series(1, 500) AS g;
+    `);
+    await db.exec('ANALYZE public.budget_entries;');
+
+    const explainResult = await db.query(`
+      EXPLAIN
+      SELECT updated_at
+      FROM public.budget_entries
+      WHERE semester = '1st Sem'
+      ORDER BY updated_at DESC
+      LIMIT 1
+    `);
+    const plan = (explainResult.rows as { 'QUERY PLAN': string }[])
+      .map((row) => row['QUERY PLAN'])
+      .join('\n');
+
+    expect(plan).toContain('budget_entries_semester_updated_at_idx');
+  });
+
   it('should NOT have the redundant budget_entries_semester_idx', async () => {
     const result = await db.query(`
       SELECT indexname FROM pg_indexes

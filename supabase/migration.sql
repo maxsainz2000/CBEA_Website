@@ -138,6 +138,10 @@ CREATE INDEX IF NOT EXISTS budget_entries_semester_date_created_idx
 CREATE INDEX IF NOT EXISTS budget_entries_entered_by_idx
   ON public.budget_entries (entered_by);
 
+-- Composite index for getLastUpdatedDate: WHERE semester=? ORDER BY updated_at DESC LIMIT 1
+CREATE INDEX IF NOT EXISTS budget_entries_semester_updated_at_idx
+  ON public.budget_entries (semester, updated_at DESC);
+
 -- Postgres views for distinct filter values (replaces client-side dedupe)
 CREATE OR REPLACE VIEW public.distinct_semesters WITH (security_invoker = on) AS
   SELECT DISTINCT semester FROM public.budget_entries ORDER BY semester;
