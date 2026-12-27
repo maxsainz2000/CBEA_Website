@@ -28,33 +28,67 @@ export async function HomepageContent({ searchParams }: PageProps) {
   const semester = params.semester || '';
   const category = params.category || '';
   const page = Number(params.page) || 1;
+  const categoryFilter = category && category !== 'All' ? category : undefined;
+  const searchFilter = search || undefined;
 
-  // Fetch semesters and categories list to populate the filters
-  const semestersResult = await getSemesters();
+  let activeSemester: string;
+  let semestersResult: Awaited<ReturnType<typeof getSemesters>>;
+  let entriesResult: Awaited<ReturnType<typeof getEntries>>;
+  let statsResult: Awaited<ReturnType<typeof getSummaryStats>>;
+  let categoriesResult: Awaited<ReturnType<typeof getCategories>>;
+  let lastUpdated: Awaited<ReturnType<typeof getLastUpdatedDate>>;
+
+  if (semester) {
+    activeSemester = semester;
+    // Fetch all five independent queries in a single parallel wave when semester is known
+    [semestersResult, entriesResult, statsResult, categoriesResult, lastUpdated] = await Promise.all([
+      getSemesters(),
+      getEntries({
+        semester: activeSemester,
+        category: categoryFilter,
+        search: searchFilter,
+        page,
+      }),
+      getSummaryStats(activeSemester),
+      getCategories(),
+      getLastUpdatedDate(activeSemester),
+    ]);
+  } else {
+    // Fetch semesters and categories in parallel before resolving the default semester
+    [semestersResult, categoriesResult] = await Promise.all([
+      getSemesters(),
+      getCategories(),
+    ]);
+
+    if (semestersResult.status === 'error') {
+      return <ErrorBanner message={semestersResult.message} />;
+    }
+
+    // Default to the first semester if none is specified in the URL
+    activeSemester = semestersResult.data[0] || '1st Sem';
+
+    // Fetch semester-dependent queries in parallel
+    [entriesResult, statsResult, lastUpdated] = await Promise.all([
+      getEntries({
+        semester: activeSemester,
+        category: categoryFilter,
+        search: searchFilter,
+        page,
+      }),
+      getSummaryStats(activeSemester),
+      getLastUpdatedDate(activeSemester),
+    ]);
+  }
+
   if (semestersResult.status === 'error') {
     return <ErrorBanner message={semestersResult.message} />;
   }
-  const semestersList = semestersResult.data;
-  
-  // Default to the first semester if none is specified in the URL
-  const activeSemester = semester || semestersList[0] || '1st Sem';
-
-  // Fetch entries, summary statistics, categories, and last updated date in parallel
-  const [entriesResult, statsResult, categoriesResult, lastUpdated] = await Promise.all([
-    getEntries({
-      semester: activeSemester,
-      category: category && category !== 'All' ? category : undefined,
-      search: search || undefined,
-      page,
-    }),
-    getSummaryStats(activeSemester),
-    getCategories(),
-    getLastUpdatedDate(activeSemester),
-  ]);
 
   if (entriesResult.status === 'error' || statsResult.status === 'error' || categoriesResult.status === 'error') {
     return <ErrorBanner message="We couldn't load budget data. Please try again later." />;
   }
+
+  const semestersList = semestersResult.data;
 
   const entries = entriesResult.data.entries;
   const hasMore = entriesResult.data.hasMore;
@@ -101,8 +135,8 @@ export async function HomepageContent({ searchParams }: PageProps) {
           entries={entries}
           hasMoreInitial={hasMore}
           semester={activeSemester}
-          category={category && category !== 'All' ? category : undefined}
-          search={search || undefined}
+          category={categoryFilter}
+          search={searchFilter}
           initialPage={page}
           emptyMessage={`No budget entries found for ${activeSemester}${category && category !== 'All' ? ` in category "${category}"` : ''}${search ? ` matching "${search}"` : ''}.`}
         />
