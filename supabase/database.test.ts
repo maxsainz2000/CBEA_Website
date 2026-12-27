@@ -348,6 +348,115 @@ describe('Database Schema & Migration Setup', () => {
       const res2 = await db.query('SELECT full_name FROM public.profiles WHERE id = $1', [user2]);
       expect((res2.rows[0] as TestRow).full_name).toBe('John Smith');
     });
+
+    it('should block authenticated users from inserting into or deleting from profiles', async () => {
+      const nonOfficerId = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+      const existingOfficerId = 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001';
+
+      // Create auth.users record for the non-officer (no public.profiles row)
+      await db.query(
+        'INSERT INTO auth.users (id, email) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING',
+        [nonOfficerId, 'non-officer@csu.edu.ph']
+      );
+
+      await db.exec(`
+        SET ROLE authenticated;
+        SET request.jwt.claim.sub = '${nonOfficerId}';
+      `);
+
+      // Non-officer self-insert into profiles must fail
+      await expect(
+        db.query(
+          `INSERT INTO public.profiles (id, full_name, role)
+           VALUES ($1, 'Marker Non-Officer', 'Treasurer')
+           RETURNING id, full_name, role`,
+          [nonOfficerId]
+        )
+      ).rejects.toThrow(/permission denied|violates row-level security policy/i);
+
+      // Non-officer insert into budget_entries must also fail via RLS
+      await expect(
+        db.query(
+          `INSERT INTO public.budget_entries (type, description, category, amount, date, semester, academic_year, entered_by)
+           VALUES ('income', 'Unauthorized Entry', 'Testing', 1000, '2025-09-05', '1st Sem', '2025-2026', $1)`,
+          [nonOfficerId]
+        )
+      ).rejects.toThrow(/violates row-level security policy/i);
+
+      // Existing officer cannot delete their own profile
+      await db.exec(`SET request.jwt.claim.sub = '${existingOfficerId}';`);
+      await expect(
+        db.query('DELETE FROM public.profiles WHERE id = $1', [existingOfficerId])
+      ).rejects.toThrow(/permission denied/i);
+
+      // Verify non-officer still has no profile and existing officer still exists
+      await db.exec('RESET ROLE;');
+      const nonOfficerProfile = await db.query('SELECT id FROM public.profiles WHERE id = $1', [nonOfficerId]);
+      expect(nonOfficerProfile.rows.length).toBe(0);
+
+      const officerProfile = await db.query('SELECT id FROM public.profiles WHERE id = $1', [existingOfficerId]);
+      expect(officerProfile.rows.length).toBe(1);
+    });
+
+    it('should block authenticated officers from updating their own role or immutable columns', async () => {
+      const auditorId = 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d002';
+
+      await db.exec(`
+        SET ROLE authenticated;
+        SET request.jwt.claim.sub = '${auditorId}';
+      `);
+
+      // Existing Auditor attempting to escalate role to President must fail
+      await expect(
+        db.query(
+          `UPDATE public.profiles SET role = 'President' WHERE id = $1 RETURNING id, role`,
+          [auditorId]
+        )
+      ).rejects.toThrow(/permission denied/i);
+
+      // Updating other restricted columns must also fail
+      await expect(
+        db.query(
+          `UPDATE public.profiles SET id = $1 WHERE id = $1`,
+          [auditorId]
+        )
+      ).rejects.toThrow(/permission denied/i);
+
+      await expect(
+        db.query(
+          `UPDATE public.profiles SET created_at = now() WHERE id = $1`,
+          [auditorId]
+        )
+      ).rejects.toThrow(/permission denied/i);
+
+      await expect(
+        db.query(
+          `UPDATE public.profiles SET updated_at = now() WHERE id = $1`,
+          [auditorId]
+        )
+      ).rejects.toThrow(/permission denied/i);
+
+      // Verify role remains unchanged
+      const res = await db.query('SELECT role FROM public.profiles WHERE id = $1', [auditorId]);
+      expect((res.rows[0] as { role: string }).role).toBe('Auditor');
+
+      // Defense-in-depth: even if table-level UPDATE were granted later, RLS WITH CHECK blocks role changes
+      await db.exec('RESET ROLE; GRANT UPDATE ON public.profiles TO authenticated;');
+      await db.exec(`
+        SET ROLE authenticated;
+        SET request.jwt.claim.sub = '${auditorId}';
+      `);
+
+      await expect(
+        db.query(
+          `UPDATE public.profiles SET role = 'President' WHERE id = $1 RETURNING id, role`,
+          [auditorId]
+        )
+      ).rejects.toThrow(/violates row-level security policy/i);
+
+      const resAfter = await db.query('SELECT role FROM public.profiles WHERE id = $1', [auditorId]);
+      expect((resAfter.rows[0] as { role: string }).role).toBe('Auditor');
+    });
   });
 
   describe('Distinct Views', () => {
