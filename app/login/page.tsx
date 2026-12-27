@@ -62,7 +62,7 @@ export default function LoginPage() {
       <Header isLoggedIn={false} />
 
       {/* Main Content Area: Centered Login Panel */}
-      <main className="flex-1 flex items-center justify-center px-margin-mobile md:px-margin py-lg">
+      <main id="main-content" tabIndex={-1} className="flex-1 flex items-center justify-center px-margin-mobile md:px-margin py-lg focus:outline-none">
         <div className="w-full max-w-[360px] flex flex-col gap-lg animate-slide-in-fade">
           <header className="flex flex-col gap-xs mb-sm">
             <span className="font-label-caps text-label-caps text-primary uppercase tracking-label-caps select-none">

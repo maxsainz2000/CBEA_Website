@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ChangePasswordPage from './page';
+import ChangePasswordPage, { metadata } from './page';
 import { getOfficer } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
 
@@ -25,6 +25,10 @@ describe('ChangePasswordPage Component', () => {
     vi.clearAllMocks();
   });
 
+  it('exports route metadata with unique title', () => {
+    expect(metadata.title).toBe('Update Password');
+  });
+
   it('redirects to /login when unauthenticated', async () => {
     mockGetOfficer.mockResolvedValue(null);
 
@@ -47,5 +51,9 @@ describe('ChangePasswordPage Component', () => {
     expect(screen.getByTestId('new-password-input')).toBeDefined();
     expect(screen.getByTestId('confirm-password-input')).toBeDefined();
     expect(screen.getByTestId('change-password-submit')).toBeDefined();
+
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.getAttribute('tabindex')).toBe('-1');
   });
 });

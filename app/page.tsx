@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Header from './components/Header';
 import SummaryStats from './components/SummaryStats';
@@ -10,6 +11,10 @@ import { getEntries, getSummaryStats, getSemesters, getCategories, getLastUpdate
 // dynamic rendering. No ISR/revalidate is possible without PPR + Suspense.
 // See AUDIT-v2 §7 N1 for details.
 
+
+export const metadata: Metadata = {
+  title: 'Budget Transparency | CBEA Budget Transparency Portal',
+};
 
 interface SearchParams {
   search?: string;
@@ -118,7 +123,7 @@ export default function Homepage({ searchParams }: PageProps) {
       <Header isLoggedIn={false} />
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg">
+      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg focus:outline-none">
         {/* Page Title Header */}
         <header className="flex flex-col gap-xs mb-sm">
           <span className="font-label-caps text-label-caps text-primary uppercase tracking-label-caps select-none">

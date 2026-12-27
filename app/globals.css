@@ -17,6 +17,7 @@
 }
 
 @media print {
+  .skip-link,
   header,
   nav,
   [data-testid="client-filters-container"],

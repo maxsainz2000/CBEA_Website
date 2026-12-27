@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getOfficer } from '@/lib/auth/session';
 import AdminHeader from './components/AdminHeader';
@@ -7,6 +8,10 @@ import AdminSemesterSelector from './components/AdminSemesterSelector';
 import ErrorBanner from '../components/ErrorBanner';
 import { getEntries, getSummaryStats, getSemesters, getLastUpdatedDate } from '@/lib/data/entries';
 import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: 'Officer Dashboard',
+};
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +39,7 @@ export default async function AdminPage({ searchParams }: PageProps) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
         <AdminHeader />
-        <main className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg animate-slide-in-fade">
+        <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg animate-slide-in-fade focus:outline-none">
           <ErrorBanner message={semestersResult.message} />
         </main>
       </div>
@@ -55,7 +60,7 @@ export default async function AdminPage({ searchParams }: PageProps) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
         <AdminHeader />
-        <main className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg animate-slide-in-fade">
+        <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg animate-slide-in-fade focus:outline-none">
           <ErrorBanner message="We couldn't load budget data. Please try again later." />
         </main>
       </div>
@@ -80,7 +85,7 @@ export default async function AdminPage({ searchParams }: PageProps) {
       <AdminHeader />
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg animate-slide-in-fade">
+      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg animate-slide-in-fade focus:outline-none">
         <header className="flex flex-col md:flex-row md:items-end md:justify-between gap-md mb-sm">
           <div className="flex flex-col gap-xs">
             <span className="font-label-caps text-label-caps text-primary uppercase tracking-label-caps select-none">
