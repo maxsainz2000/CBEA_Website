@@ -33,8 +33,12 @@ describe('LoginPage Component', () => {
 
     expect(screen.getByText('Authorized Personnel Only')).toBeDefined();
     expect(screen.getByText('Officer Sign In')).toBeDefined();
-    expect(screen.getByTestId('email-input')).toBeDefined();
-    expect(screen.getByTestId('password-input')).toBeDefined();
+    const emailInput = screen.getByTestId('email-input');
+    const passwordInput = screen.getByTestId('password-input');
+    expect(emailInput).toBeDefined();
+    expect(passwordInput).toBeDefined();
+    expect(emailInput.getAttribute('autocomplete')).toBe('email');
+    expect(passwordInput.getAttribute('autocomplete')).toBe('current-password');
     expect(screen.getByTestId('login-submit-button')).toBeDefined();
   });
 

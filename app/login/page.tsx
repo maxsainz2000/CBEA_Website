@@ -94,6 +94,7 @@ export default function LoginPage() {
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
                 className="input-underline"
                 placeholder="email@csu.edu.ph"
                 value={email}
@@ -114,6 +115,7 @@ export default function LoginPage() {
               <input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 className="input-underline"
                 placeholder="••••••••"
                 value={password}
