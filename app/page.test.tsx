@@ -183,3 +183,229 @@ describe('HomepageContent Component', () => {
     expect(mockGetSummaryStats).toHaveBeenCalledWith('2nd Sem');
   });
 });
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+describe('HomepageContent concurrency and error precedence', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('runs all five queries in a single Promise.all wave when params.semester is set', async () => {
+    const semestersDeferred = createDeferred<Awaited<ReturnType<typeof getSemesters>>>();
+    const entriesDeferred = createDeferred<Awaited<ReturnType<typeof getEntries>>>();
+    const statsDeferred = createDeferred<Awaited<ReturnType<typeof getSummaryStats>>>();
+    const categoriesDeferred = createDeferred<Awaited<ReturnType<typeof getCategories>>>();
+    const lastUpdatedDeferred = createDeferred<Awaited<ReturnType<typeof getLastUpdatedDate>>>();
+
+    mockGetSemesters.mockReturnValue(semestersDeferred.promise);
+    mockGetEntries.mockReturnValue(entriesDeferred.promise);
+    mockGetSummaryStats.mockReturnValue(statsDeferred.promise);
+    mockGetCategories.mockReturnValue(categoriesDeferred.promise);
+    mockGetLastUpdatedDate.mockReturnValue(lastUpdatedDeferred.promise);
+
+    const renderPromise = HomepageContent({
+      searchParams: Promise.resolve({
+        semester: '2nd Sem',
+        category: 'All',
+        search: 'chalk',
+        page: '3',
+      }),
+    });
+
+    // Allow `await searchParams` to settle
+    await Promise.resolve();
+
+    // All five queries must be started concurrently before any of them resolve
+    expect(mockGetSemesters).toHaveBeenCalledTimes(1);
+    expect(mockGetCategories).toHaveBeenCalledTimes(1);
+    expect(mockGetEntries).toHaveBeenCalledTimes(1);
+    expect(mockGetEntries).toHaveBeenCalledWith({
+      semester: '2nd Sem',
+      category: undefined,
+      search: 'chalk',
+      page: 3,
+    });
+    expect(mockGetSummaryStats).toHaveBeenCalledTimes(1);
+    expect(mockGetSummaryStats).toHaveBeenCalledWith('2nd Sem');
+    expect(mockGetLastUpdatedDate).toHaveBeenCalledTimes(1);
+    expect(mockGetLastUpdatedDate).toHaveBeenCalledWith('2nd Sem');
+
+    semestersDeferred.resolve({ status: 'ok', data: ['1st Sem', '2nd Sem'] });
+    entriesDeferred.resolve({ status: 'ok', data: { entries: [], totalCount: 0, hasMore: false } });
+    statsDeferred.resolve({ status: 'ok', data: { totalCollected: 0, totalSpent: 0, remainingBalance: 0 } });
+    categoriesDeferred.resolve({ status: 'ok', data: ['Supplies'] });
+    lastUpdatedDeferred.resolve('2026-07-20T00:00:00Z');
+
+    const jsx = await renderPromise;
+    render(jsx);
+
+    expect(screen.getByText('Budget Entries for 2nd Sem')).toBeDefined();
+  });
+
+  it('starts getCategories in parallel with getSemesters when params.semester is empty', async () => {
+    const semestersDeferred = createDeferred<Awaited<ReturnType<typeof getSemesters>>>();
+    const categoriesDeferred = createDeferred<Awaited<ReturnType<typeof getCategories>>>();
+
+    mockGetSemesters.mockReturnValue(semestersDeferred.promise);
+    mockGetCategories.mockReturnValue(categoriesDeferred.promise);
+    mockGetEntries.mockResolvedValue({ status: 'ok', data: { entries: [], totalCount: 0, hasMore: false } });
+    mockGetSummaryStats.mockResolvedValue({ status: 'ok', data: { totalCollected: 0, totalSpent: 0, remainingBalance: 0 } });
+    mockGetLastUpdatedDate.mockResolvedValue('2026-07-20T00:00:00Z');
+
+    const renderPromise = HomepageContent({
+      searchParams: Promise.resolve({}),
+    });
+
+    // Allow `await searchParams` to settle
+    await Promise.resolve();
+
+    // Wave 1: getSemesters and getCategories start together before getSemesters resolves
+    expect(mockGetSemesters).toHaveBeenCalledTimes(1);
+    expect(mockGetCategories).toHaveBeenCalledTimes(1);
+
+    // Wave 2: semester-dependent queries must wait for getSemesters
+    expect(mockGetEntries).not.toHaveBeenCalled();
+    expect(mockGetSummaryStats).not.toHaveBeenCalled();
+    expect(mockGetLastUpdatedDate).not.toHaveBeenCalled();
+
+    semestersDeferred.resolve({ status: 'ok', data: ['2nd Sem', '1st Sem'] });
+    categoriesDeferred.resolve({ status: 'ok', data: ['Fees'] });
+
+    const jsx = await renderPromise;
+    render(jsx);
+
+    expect(mockGetEntries).toHaveBeenCalledWith({
+      semester: '2nd Sem',
+      category: undefined,
+      search: undefined,
+      page: 1,
+    });
+    expect(mockGetSummaryStats).toHaveBeenCalledWith('2nd Sem');
+    expect(mockGetLastUpdatedDate).toHaveBeenCalledWith('2nd Sem');
+    expect(screen.getByText('Budget Entries for 2nd Sem')).toBeDefined();
+  });
+
+  it('falls back to 1st Sem when params.semester is empty and getSemesters returns an empty list', async () => {
+    mockGetSemesters.mockResolvedValue({ status: 'ok', data: [] });
+    mockGetCategories.mockResolvedValue({ status: 'ok', data: [] });
+    mockGetEntries.mockResolvedValue({ status: 'ok', data: { entries: [], totalCount: 0, hasMore: false } });
+    mockGetSummaryStats.mockResolvedValue({ status: 'ok', data: { totalCollected: 0, totalSpent: 0, remainingBalance: 0 } });
+    mockGetLastUpdatedDate.mockResolvedValue(null);
+
+    const jsx = await HomepageContent({
+      searchParams: Promise.resolve({}),
+    });
+    render(jsx);
+
+    expect(mockGetEntries).toHaveBeenCalledWith({
+      semester: '1st Sem',
+      category: undefined,
+      search: undefined,
+      page: 1,
+    });
+    expect(mockGetSummaryStats).toHaveBeenCalledWith('1st Sem');
+    expect(mockGetLastUpdatedDate).toHaveBeenCalledWith('1st Sem');
+    expect(screen.getByText('Budget Entries for 1st Sem')).toBeDefined();
+  });
+
+  it('returns semestersResult.message without running wave-two queries when params.semester is empty and getSemesters fails', async () => {
+    mockGetSemesters.mockResolvedValue({
+      status: 'error',
+      message: 'Semesters DB error',
+    });
+    mockGetCategories.mockResolvedValue({
+      status: 'error',
+      message: 'Categories DB error',
+    });
+
+    const jsx = await HomepageContent({
+      searchParams: Promise.resolve({}),
+    });
+    render(jsx);
+
+    expect(screen.getByText('Semesters DB error')).toBeDefined();
+    expect(mockGetCategories).toHaveBeenCalledTimes(1);
+    expect(mockGetEntries).not.toHaveBeenCalled();
+    expect(mockGetSummaryStats).not.toHaveBeenCalled();
+    expect(mockGetLastUpdatedDate).not.toHaveBeenCalled();
+  });
+
+  it('prioritizes semestersResult.message over other query errors when params.semester is set', async () => {
+    mockGetSemesters.mockResolvedValue({
+      status: 'error',
+      message: 'Semesters DB error',
+    });
+    mockGetEntries.mockResolvedValue({
+      status: 'error',
+      message: 'Entries DB error',
+    });
+    mockGetSummaryStats.mockResolvedValue({
+      status: 'error',
+      message: 'Stats DB error',
+    });
+    mockGetCategories.mockResolvedValue({
+      status: 'error',
+      message: 'Categories DB error',
+    });
+    mockGetLastUpdatedDate.mockResolvedValue(null);
+
+    const jsx = await HomepageContent({
+      searchParams: Promise.resolve({ semester: '2nd Sem' }),
+    });
+    render(jsx);
+
+    expect(screen.getByText('Semesters DB error')).toBeDefined();
+  });
+
+  it('renders fallback ErrorBanner when getCategories fails with params.semester set', async () => {
+    mockGetSemesters.mockResolvedValue({ status: 'ok', data: ['2nd Sem'] });
+    mockGetEntries.mockResolvedValue({ status: 'ok', data: { entries: [], totalCount: 0, hasMore: false } });
+    mockGetSummaryStats.mockResolvedValue({ status: 'ok', data: { totalCollected: 0, totalSpent: 0, remainingBalance: 0 } });
+    mockGetCategories.mockResolvedValue({ status: 'error', message: 'Categories DB error' });
+    mockGetLastUpdatedDate.mockResolvedValue(null);
+
+    const jsx = await HomepageContent({
+      searchParams: Promise.resolve({ semester: '2nd Sem' }),
+    });
+    render(jsx);
+
+    expect(screen.getByText("We couldn't load budget data. Please try again later.")).toBeDefined();
+  });
+
+  it('completes in one fewer round-trip when params.semester is set under simulated query delay', async () => {
+    const DELAY_MS = 50;
+    const delayed = <T,>(value: T) =>
+      new Promise<T>((resolve) => {
+        setTimeout(() => resolve(value), DELAY_MS);
+      });
+
+    mockGetSemesters.mockImplementation(() => delayed({ status: 'ok' as const, data: ['1st Sem', '2nd Sem'] }));
+    mockGetCategories.mockImplementation(() => delayed({ status: 'ok' as const, data: ['Fees'] }));
+    mockGetEntries.mockImplementation(() =>
+      delayed({ status: 'ok' as const, data: { entries: [], totalCount: 0, hasMore: false } })
+    );
+    mockGetSummaryStats.mockImplementation(() =>
+      delayed({ status: 'ok' as const, data: { totalCollected: 0, totalSpent: 0, remainingBalance: 0 } })
+    );
+    mockGetLastUpdatedDate.mockImplementation(() => delayed('2026-07-20T00:00:00Z'));
+
+    const startWithSemester = performance.now();
+    await HomepageContent({ searchParams: Promise.resolve({ semester: '2nd Sem' }) });
+    const withSemesterMs = performance.now() - startWithSemester;
+
+    const startWithoutSemester = performance.now();
+    await HomepageContent({ searchParams: Promise.resolve({}) });
+    const withoutSemesterMs = performance.now() - startWithoutSemester;
+
+    // Single wave (~1x DELAY_MS) should be significantly faster than two waves (~2x DELAY_MS)
+    expect(withSemesterMs).toBeLessThan(withoutSemesterMs);
+    expect(withoutSemesterMs - withSemesterMs).toBeGreaterThanOrEqual(DELAY_MS * 0.5);
+  });
+});
