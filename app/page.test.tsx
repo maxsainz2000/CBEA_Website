@@ -46,6 +46,16 @@ describe('Homepage Component', () => {
     expect(screen.getByText('Public Transparency Portal')).toBeDefined();
     expect(screen.getByText('CBEA Student Council Budget Transparency')).toBeDefined();
   });
+
+  it('exposes role="status" and aria-live="polite" on the Suspense fallback loader', () => {
+    const pendingSearchParams = new Promise<Record<string, never>>(() => {});
+    render(<Homepage searchParams={pendingSearchParams} />);
+
+    const fallback = screen.getByTestId('fallback-loader');
+    expect(fallback.getAttribute('role')).toBe('status');
+    expect(fallback.getAttribute('aria-live')).toBe('polite');
+    expect(fallback.textContent).toContain('Loading database records...');
+  });
 });
 
 describe('HomepageContent Component', () => {

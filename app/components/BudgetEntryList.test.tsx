@@ -165,4 +165,92 @@ describe('BudgetEntryList Component', () => {
     expect(row.getAttribute('role')).toBeNull();
     expect(row.getAttribute('tabindex')).toBeNull();
   });
+
+  it('renders entries inside a semantic ul/li list with Load More outside the ul', () => {
+    render(<BudgetEntryList entries={mockEntries} hasMoreInitial={true} />);
+
+    const list = screen.getByRole('list');
+    expect(list.tagName).toBe('UL');
+    expect(list.getAttribute('data-testid')).toBe('budget-entry-list');
+    expect(list.className).toContain('list-none');
+
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0].tagName).toBe('LI');
+
+    const loadMoreBtn = screen.getByTestId('load-more-btn');
+    expect(list.contains(loadMoreBtn)).toBe(false);
+  });
+
+  it('preserves li semantics by placing a native button inside li when onEntryClick is provided', () => {
+    const handleEntryClick = vi.fn();
+    render(<BudgetEntryList entries={mockEntries} onEntryClick={handleEntryClick} />);
+
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0].getAttribute('role')).toBeNull();
+
+    const rowButton = screen.getByTestId('budget-entry-row-b1');
+    expect(rowButton.tagName).toBe('BUTTON');
+    expect(items[0].contains(rowButton)).toBe(true);
+  });
+
+  it('announces Load More loading progress, appended count, and errors via a polite sr-only live region without moving focus', async () => {
+    const { fetchEntriesAction } = await import('@/app/actions/entries');
+    let resolveFetch!: (value: Awaited<ReturnType<typeof fetchEntriesAction>>) => void;
+    vi.mocked(fetchEntriesAction).mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFetch = resolve; })
+    );
+
+    render(
+      <BudgetEntryList
+        entries={mockEntries}
+        hasMoreInitial={true}
+        semester="1st Sem"
+      />
+    );
+
+    const statusRegion = screen.getByTestId('load-more-status');
+    expect(statusRegion.getAttribute('role')).toBe('status');
+    expect(statusRegion.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion.getAttribute('aria-atomic')).toBe('true');
+    expect(statusRegion.className).toContain('sr-only');
+
+    const loadMoreBtn = screen.getByTestId('load-more-btn');
+    loadMoreBtn.focus();
+    fireEvent.click(loadMoreBtn);
+
+    expect(statusRegion.textContent).toBe('Loading more budget entries...');
+
+    resolveFetch({
+      status: 'ok',
+      data: {
+        entries: [
+          {
+            ...mockEntries[0],
+            id: 'b3',
+            description: 'Extra Entry',
+          },
+        ],
+        hasMore: true,
+        totalCount: 4,
+      },
+    });
+
+    await waitFor(() => {
+      expect(statusRegion.textContent).toBe('Loaded 1 more budget entry.');
+    });
+    expect(document.activeElement).toBe(loadMoreBtn);
+
+    vi.mocked(fetchEntriesAction).mockResolvedValueOnce({
+      status: 'error',
+      message: 'Network timeout while loading entries.',
+    });
+
+    fireEvent.click(loadMoreBtn);
+
+    await waitFor(() => {
+      expect(statusRegion.textContent).toBe('Network timeout while loading entries.');
+    });
+  });
 });

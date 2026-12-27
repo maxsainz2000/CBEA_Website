@@ -50,4 +50,27 @@ describe('AdminSemesterSelector', () => {
     expect(screen.getByTestId('switching-indicator')).toBeInTheDocument();
     expect(screen.getByText('Switching...')).toBeInTheDocument();
   });
+
+  test('mounts a persistent polite live region container before transitions', () => {
+    const { rerender } = render(
+      <AdminSemesterSelector
+        semesters={['1st Sem', '2nd Sem']}
+        activeSemester="1st Sem"
+      />
+    );
+
+    const statusRegion = screen.getByRole('status');
+    expect(statusRegion).toHaveAttribute('aria-live', 'polite');
+    expect(statusRegion).toBeEmptyDOMElement();
+
+    mockIsPending = true;
+    rerender(
+      <AdminSemesterSelector
+        semesters={['1st Sem', '2nd Sem']}
+        activeSemester="1st Sem"
+      />
+    );
+
+    expect(statusRegion).toHaveTextContent('Switching...');
+  });
 });

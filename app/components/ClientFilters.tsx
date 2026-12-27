@@ -99,15 +99,17 @@ export default function ClientFilters({
           selectedCategory={initialCategory || 'All'}
           onCategoryChange={(category) => updateUrl({ category })}
         />
-      </div>
 
-      {/* Visual cue during Next.js server transitions */}
-      {isPending && (
-        <div className="text-caption text-secondary select-none animate-pulse flex items-center gap-xs" data-testid="loading-indicator">
-          <div className="w-2 h-2 bg-primary rounded-full animate-ping" />
-          Updating budget view...
+        {/* Visual cue during Next.js server transitions */}
+        <div role="status" aria-live="polite">
+          {isPending && (
+            <div className="mt-lg text-caption text-secondary select-none animate-pulse flex items-center gap-xs" data-testid="loading-indicator">
+              <div className="w-2 h-2 bg-primary rounded-full animate-ping" aria-hidden="true" />
+              Updating budget view...
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

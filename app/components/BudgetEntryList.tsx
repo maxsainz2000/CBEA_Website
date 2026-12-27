@@ -31,28 +31,46 @@ export default function BudgetEntryList({
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [hasMore, setHasMore] = useState(hasMoreInitial);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [liveMessage, setLiveMessage] = useState('');
 
   useEffect(() => {
     setDisplayedEntries(entries);
     setCurrentPage(initialPage);
     setHasMore(hasMoreInitial);
+    setLiveMessage('');
   }, [entries, hasMoreInitial, initialPage]);
 
   const loadMore = async () => {
     setIsLoadingMore(true);
+    setLiveMessage('Loading more budget entries...');
     const nextPage = currentPage + 1;
-    const result = await fetchEntriesAction({
-      semester,
-      category,
-      search,
-      page: nextPage,
-    });
-    if (result.status === 'ok') {
-      setDisplayedEntries((prev) => [...prev, ...result.data.entries]);
-      setCurrentPage(nextPage);
-      setHasMore(result.data.hasMore);
+    try {
+      const result = await fetchEntriesAction({
+        semester,
+        category,
+        search,
+        page: nextPage,
+      });
+      if (result.status === 'ok') {
+        const count = result.data.entries.length;
+        setDisplayedEntries((prev) => [...prev, ...result.data.entries]);
+        setCurrentPage(nextPage);
+        setHasMore(result.data.hasMore);
+        setLiveMessage(
+          count === 0
+            ? 'No additional budget entries found.'
+            : count === 1
+            ? 'Loaded 1 more budget entry.'
+            : `Loaded ${count} more budget entries.`
+        );
+      } else {
+        setLiveMessage(result.message || 'Failed to load more budget entries.');
+      }
+    } catch {
+      setLiveMessage('Failed to load more budget entries.');
+    } finally {
+      setIsLoadingMore(false);
     }
-    setIsLoadingMore(false);
   };
 
   if (displayedEntries.length === 0) {
@@ -69,67 +87,88 @@ export default function BudgetEntryList({
   }
 
   return (
-    <div className="w-full flex flex-col border border-outline" data-testid="budget-entry-list">
-      {displayedEntries.map((entry) => {
-        const isIncome = entry.type === 'income';
-        const indicatorClass = isIncome
-          ? 'budget-entry-indicator-income'
-          : 'budget-entry-indicator-expense';
-        const amountClass = isIncome
-          ? 'budget-entry-amount-income'
-          : 'budget-entry-amount-expense';
-        const statusBadgeClass =
-          entry.status === 'paid'
-            ? 'status-badge-paid'
-            : entry.status === 'pending'
-            ? 'status-badge-pending'
-            : 'status-badge-flagged';
+    <div className="w-full flex flex-col border border-outline">
+      <ul className="w-full flex flex-col list-none m-0 p-0" data-testid="budget-entry-list">
+        {displayedEntries.map((entry) => {
+          const isIncome = entry.type === 'income';
+          const indicatorClass = isIncome
+            ? 'budget-entry-indicator-income'
+            : 'budget-entry-indicator-expense';
+          const amountClass = isIncome
+            ? 'budget-entry-amount-income'
+            : 'budget-entry-amount-expense';
+          const statusBadgeClass =
+            entry.status === 'paid'
+              ? 'status-badge-paid'
+              : entry.status === 'pending'
+              ? 'status-badge-pending'
+              : 'status-badge-flagged';
 
-        return (
-          <div
-            key={entry.id}
-            onClick={onEntryClick ? () => onEntryClick(entry) : undefined}
-            className={`budget-entry select-none focus-visible:bg-surface focus-visible:outline-none${onEntryClick ? ' cursor-pointer' : ''}`}
-            role={onEntryClick ? 'button' : undefined}
-            tabIndex={onEntryClick ? 0 : undefined}
-            onKeyDown={onEntryClick ? (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onEntryClick(entry);
-              }
-            } : undefined}
-            data-testid={`budget-entry-row-${entry.id}`}
-          >
-            {/* Column 1: Left indicator strip */}
-            <div className={`budget-entry-indicator ${indicatorClass}`} />
+          const rowContent = (
+            <>
+              {/* Column 1: Left indicator strip */}
+              <div className={`budget-entry-indicator ${indicatorClass}`} />
 
-            {/* Column 2: Left main column (Description and Metadata) */}
-            <div className="flex flex-col min-w-0">
-              <span className="font-body-sm-strong text-body-sm-strong text-on-background truncate">
-                {entry.description}
-              </span>
-              <span className="font-caption text-caption text-secondary mt-xs select-none">
-                {entry.category} • {formatISODate(entry.date)}
-              </span>
-            </div>
+              {/* Column 2: Left main column (Description and Metadata) */}
+              <div className="flex flex-col min-w-0">
+                <span className="font-body-sm-strong text-body-sm-strong text-on-background truncate">
+                  {entry.description}
+                </span>
+                <span className="font-caption text-caption text-secondary mt-xs select-none">
+                  {entry.category} • {formatISODate(entry.date)}
+                </span>
+              </div>
 
-            {/* Column 3: Amount column */}
-            <div className={`budget-entry-amount ${amountClass} tabular-nums`}>
-              {formatCentavos(isIncome ? entry.amount : -entry.amount, { sign: true })}
-            </div>
+              {/* Column 3: Amount column */}
+              <div className={`budget-entry-amount ${amountClass} tabular-nums`}>
+                {formatCentavos(isIncome ? entry.amount : -entry.amount, { sign: true })}
+              </div>
 
-            {/* Column 4: Status badge */}
-            <div className="flex justify-end select-none">
-              <span className={`status-badge ${statusBadgeClass}`}>
-                {entry.status}
-              </span>
-            </div>
-          </div>
-        );
-      })}
+              {/* Column 4: Status badge */}
+              <div className="flex justify-end select-none">
+                <span className={`status-badge ${statusBadgeClass}`}>
+                  {entry.status}
+                </span>
+              </div>
+            </>
+          );
+
+          if (onEntryClick) {
+            return (
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  onClick={() => onEntryClick(entry)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onEntryClick(entry);
+                    }
+                  }}
+                  className="budget-entry w-full text-left select-none focus-visible:bg-surface focus-visible:outline-none cursor-pointer"
+                  data-testid={`budget-entry-row-${entry.id}`}
+                >
+                  {rowContent}
+                </button>
+              </li>
+            );
+          }
+
+          return (
+            <li
+              key={entry.id}
+              className="budget-entry select-none focus-visible:bg-surface focus-visible:outline-none"
+              data-testid={`budget-entry-row-${entry.id}`}
+            >
+              {rowContent}
+            </li>
+          );
+        })}
+      </ul>
       {hasMore && (
         <div className="flex justify-center p-md border-t border-outline">
           <button
+            type="button"
             onClick={loadMore}
             disabled={isLoadingMore}
             className="btn-ghost uppercase tracking-wider font-body-sm-strong select-none"
@@ -139,6 +178,15 @@ export default function BudgetEntryList({
           </button>
         </div>
       )}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+        data-testid="load-more-status"
+      >
+        {liveMessage}
+      </div>
     </div>
   );
 }

@@ -132,8 +132,13 @@ export default function Homepage({ searchParams }: PageProps) {
         {/* Suspense Wrapper to handle loading states cleanly */}
         <Suspense
           fallback={
-            <div className="flex flex-col gap-lg w-full py-xl items-center justify-center text-secondary select-none" data-testid="fallback-loader">
-              <div className="w-8 h-8 border-4 border-outline border-t-primary rounded-full animate-spin mb-sm" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex flex-col gap-lg w-full py-xl items-center justify-center text-secondary select-none"
+              data-testid="fallback-loader"
+            >
+              <div className="w-8 h-8 border-4 border-outline border-t-primary rounded-full animate-spin mb-sm" aria-hidden="true" />
               <span className="font-caption text-caption">Loading database records...</span>
             </div>
           }

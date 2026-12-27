@@ -139,7 +139,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-lg bg-surface p-lg w-full min-w-[300px] max-w-xl mx-auto" data-testid="entry-form">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-lg bg-surface p-lg w-full max-w-[36rem] mx-auto" data-testid="entry-form">
       <h2 className="font-headline-md text-headline-md text-on-background select-none">
         {initialData ? 'Edit Budget Record' : 'Add New Budget Record'}
       </h2>
@@ -288,7 +288,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
       </div>
 
       {/* Grid: Semester & Academic Year */}
-      <div className="grid grid-cols-2 gap-md">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
         <div className="flex flex-col gap-xs">
           <label htmlFor="semester" className="font-label-caps text-label-caps text-secondary uppercase tracking-label-caps select-none">
             Semester
@@ -371,7 +371,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
       </div>
 
       {/* Submit & Cancel Actions */}
-      <div className="flex items-center justify-end gap-sm mt-md">
+      <div className="flex flex-wrap items-center justify-end gap-sm mt-md">
         <button
           type="button"
           onClick={() => router.push('/admin')}

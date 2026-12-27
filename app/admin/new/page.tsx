@@ -16,7 +16,7 @@ export default async function NewEntryPage() {
       <AdminHeader />
 
       <main className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg">
-        <header className="flex flex-col gap-xs mb-sm w-full max-w-xl mx-auto">
+        <header className="flex flex-col gap-xs mb-sm w-full max-w-[36rem] mx-auto">
           <span className="font-label-caps text-label-caps text-primary uppercase tracking-label-caps select-none">
             Administrative Access
           </span>

@@ -5,6 +5,15 @@ import ClientFilters from './ClientFilters';
 const mockPush = vi.fn();
 const mockPathname = '/';
 let mockSearchParams = new URLSearchParams();
+let mockIsPending = false;
+
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  return {
+    ...actual,
+    useTransition: () => [mockIsPending, (cb: () => void) => cb()],
+  };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -18,6 +27,7 @@ describe('ClientFilters Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams();
+    mockIsPending = false;
     vi.useFakeTimers();
   });
 
@@ -130,5 +140,36 @@ describe('ClientFilters Component', () => {
     });
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith('/?search=party');
+  });
+
+  it('mounts a polite live region before transitions and announces Updating budget view while pending', () => {
+    const { rerender } = render(
+      <ClientFilters
+        semesters={['1st Sem', '2nd Sem']}
+        categories={['Fees']}
+        initialSemester="1st Sem"
+        initialCategory=""
+        initialSearch=""
+      />
+    );
+
+    const statusRegion = screen.getByRole('status');
+    expect(statusRegion.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion.textContent).toBe('');
+    expect(screen.queryByTestId('loading-indicator')).toBeNull();
+
+    mockIsPending = true;
+    rerender(
+      <ClientFilters
+        semesters={['1st Sem', '2nd Sem']}
+        categories={['Fees']}
+        initialSemester="1st Sem"
+        initialCategory=""
+        initialSearch=""
+      />
+    );
+
+    expect(screen.getByTestId('loading-indicator')).toBeDefined();
+    expect(statusRegion.textContent).toContain('Updating budget view...');
   });
 });

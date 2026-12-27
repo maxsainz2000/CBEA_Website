@@ -32,4 +32,18 @@ describe('Header Component', () => {
     fireEvent.click(logoutBtn);
     expect(handleLogout).toHaveBeenCalledTimes(1);
   });
+
+  it('uses fluid wrapping layout classes on header and nav for 320px reflow', () => {
+    render(<Header isLoggedIn={true} />);
+
+    const header = screen.getByRole('banner');
+    expect(header.className).toContain('min-h-12');
+    expect(header.className).toContain('flex-wrap');
+    expect(header.className).toContain('py-xs');
+    expect(header.className).toContain('gap-xs');
+    expect(header.className.split(/\s+/)).not.toContain('h-12');
+
+    const nav = screen.getByRole('navigation', { name: 'Primary' });
+    expect(nav.className).toContain('flex-wrap');
+  });
 });

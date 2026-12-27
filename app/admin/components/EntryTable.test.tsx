@@ -197,4 +197,60 @@ describe('EntryTable Component', () => {
       expect(screen.queryByTestId('admin-load-more-btn')).toBeNull();
     });
   });
+
+  it('announces Load More loading progress, appended count, and errors via a polite sr-only live region', async () => {
+    const { fetchEntriesAction } = await import('@/app/actions/entries');
+    let resolveFetch!: (value: Awaited<ReturnType<typeof fetchEntriesAction>>) => void;
+    vi.mocked(fetchEntriesAction).mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFetch = resolve; })
+    );
+
+    render(
+      <EntryTable
+        entries={mockEntries}
+        hasMoreInitial={true}
+        semester="1st Sem"
+      />
+    );
+
+    const statusRegion = screen.getByTestId('admin-load-more-status');
+    expect(statusRegion).toHaveAttribute('role', 'status');
+    expect(statusRegion).toHaveAttribute('aria-live', 'polite');
+    expect(statusRegion).toHaveAttribute('aria-atomic', 'true');
+    expect(statusRegion.className).toContain('sr-only');
+
+    const loadMoreBtn = screen.getByTestId('admin-load-more-btn');
+    loadMoreBtn.focus();
+    fireEvent.click(loadMoreBtn);
+
+    expect(statusRegion).toHaveTextContent('Loading more budget entries...');
+
+    resolveFetch({
+      status: 'ok',
+      data: {
+        entries: [
+          { ...mockEntries[0], id: 'b3', description: 'Row 3' },
+          { ...mockEntries[1], id: 'b4', description: 'Row 4' },
+        ],
+        hasMore: true,
+        totalCount: 5,
+      },
+    });
+
+    await waitFor(() => {
+      expect(statusRegion).toHaveTextContent('Loaded 2 more budget entries.');
+    });
+    expect(loadMoreBtn).toHaveFocus();
+
+    vi.mocked(fetchEntriesAction).mockResolvedValueOnce({
+      status: 'error',
+      message: 'Unable to fetch additional records.',
+    });
+
+    fireEvent.click(loadMoreBtn);
+
+    await waitFor(() => {
+      expect(statusRegion).toHaveTextContent('Unable to fetch additional records.');
+    });
+  });
 });

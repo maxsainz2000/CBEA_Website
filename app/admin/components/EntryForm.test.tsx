@@ -262,4 +262,18 @@ describe('EntryForm Component', () => {
     expect(errorDesc.textContent).toContain('Description is too short.');
     expect(serverErr.textContent).toContain('Form validation failed.');
   });
+
+  it('uses fluid layout classes for 320px reflow without a 300px minimum width', () => {
+    render(<EntryForm />);
+
+    const form = screen.getByTestId('entry-form');
+    expect(form.className).not.toContain('min-w-[300px]');
+
+    const semesterGrid = screen.getByTestId('semester-input').parentElement?.parentElement;
+    expect(semesterGrid?.className).toContain('grid-cols-1');
+    expect(semesterGrid?.className).toContain('sm:grid-cols-2');
+
+    const actionsRow = screen.getByTestId('submit-form-button').parentElement;
+    expect(actionsRow?.className).toContain('flex-wrap');
+  });
 });

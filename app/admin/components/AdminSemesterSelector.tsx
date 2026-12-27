@@ -34,11 +34,13 @@ export default function AdminSemesterSelector({
         activeTab={activeSemester}
         onTabChange={handleTabChange}
       />
-      {isPending && (
-        <span className="text-body-sm text-secondary animate-pulse ml-2" data-testid="switching-indicator">
-          Switching...
-        </span>
-      )}
+      <div role="status" aria-live="polite">
+        {isPending && (
+          <span className="text-body-sm text-secondary animate-pulse ml-2" data-testid="switching-indicator">
+            Switching...
+          </span>
+        )}
+      </div>
     </div>
   );
 }
