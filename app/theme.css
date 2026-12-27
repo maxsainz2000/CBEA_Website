@@ -6,6 +6,7 @@
   --color-tertiary: #4a4a4a;
   --color-surface: #f4f4f4;
   --color-outline: #e0e0e0;
+  --color-border-control: #767676;
   --color-income: #2d7a2d;
   --color-on-income: #ffffff;
   --color-expense: #c81000;
@@ -188,7 +189,7 @@
 .pivot-tab:hover { color: var(--color-primary); }
 .pivot-tab-active { color: var(--color-primary); }
 .pivot-tab:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-on-background);
   outline-offset: 2px;
 }
 
@@ -201,14 +202,13 @@
   font-family: var(--font-body-md);
   font-size: var(--text-body-md);
   border: 0;
-  border-bottom: 1px solid var(--color-outline);
+  border-bottom: 1px solid var(--color-border-control);
   padding: var(--spacing-sm) 0;
   height: var(--spacing-touch-target);
   width: 100%;
   transition: border-color 150ms ease-out;
 }
 .input-underline:focus {
-  outline: none;
   border-bottom: 2px solid var(--color-primary);
 }
 .input-underline-error {
@@ -272,6 +272,27 @@
   height: var(--spacing-touch-target);
   padding: 0 var(--spacing-lg);
   cursor: pointer;
+}
+
+/* ============================================================
+ * Global keyboard focus indicator (WCAG 2.2 SC 2.4.7)
+ * High-contrast #000000 outline with 2px offset, zero shadows
+ * ============================================================ */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.pivot-tab:focus-visible,
+.btn-primary:focus-visible,
+.btn-ghost:focus-visible,
+.btn-ghost-danger:focus-visible,
+.btn-danger:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="radio"]:focus-visible {
+  outline: 2px solid var(--color-on-background);
+  outline-offset: 2px;
 }
 
 /* ============================================================

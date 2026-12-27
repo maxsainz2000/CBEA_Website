@@ -76,10 +76,12 @@ describe('SearchFilter Component', () => {
     const activeChip = screen.getByTestId('category-chip-All');
     expect(activeChip.className).toContain('bg-primary');
     expect(activeChip.className).toContain('text-on-primary');
+    expect(activeChip.className).toContain('border-border-control');
 
     // Check inactive class on other category
     const inactiveChip = screen.getByTestId('category-chip-Fees');
     expect(inactiveChip.className).toContain('bg-surface');
+    expect(inactiveChip.className).toContain('border-border-control');
 
     // Click inactive chip
     fireEvent.click(inactiveChip);

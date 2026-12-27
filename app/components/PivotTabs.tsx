@@ -94,7 +94,7 @@ export default function PivotTabs({ tabs, activeTab, onTabChange }: PivotTabsPro
 
   return (
     <div
-      className="flex items-center gap-md border-b border-outline overflow-x-auto w-full"
+      className="flex items-center gap-md border-b border-outline overflow-x-auto py-xs px-xs w-full"
       role="tablist"
       aria-label="Navigation Pivots"
       onKeyDown={handleKeyDown}
@@ -109,7 +109,7 @@ export default function PivotTabs({ tabs, activeTab, onTabChange }: PivotTabsPro
               tabRefs.current[index] = el;
             }}
             onClick={() => onTabChange(tab.id)}
-            className={`pivot-tab focus:outline-none ${isActive ? 'pivot-tab-active' : ''}`}
+            className={`pivot-tab ${isActive ? 'pivot-tab-active' : ''}`}
             role="tab"
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}

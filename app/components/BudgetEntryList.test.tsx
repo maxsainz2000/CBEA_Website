@@ -165,4 +165,10 @@ describe('BudgetEntryList Component', () => {
     expect(row.getAttribute('role')).toBeNull();
     expect(row.getAttribute('tabindex')).toBeNull();
   });
+
+  it('does not suppress focus-visible outlines on interactive rows', () => {
+    render(<BudgetEntryList entries={mockEntries} onEntryClick={vi.fn()} />);
+    const row = screen.getByTestId('budget-entry-row-b1');
+    expect(row.className).not.toContain('outline-none');
+  });
 });
