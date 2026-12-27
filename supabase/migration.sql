@@ -83,11 +83,14 @@ DROP POLICY IF EXISTS "Allow authenticated users to update own profile" ON publi
 CREATE POLICY "Allow authenticated users to update own profile" ON public.profiles
     FOR UPDATE TO authenticated
     USING ((select auth.uid()) = id)
-    WITH CHECK ((select auth.uid()) = id);
+    WITH CHECK (
+        (select auth.uid()) = id
+        AND role IS NOT DISTINCT FROM (
+            SELECT p.role FROM public.profiles p WHERE p.id = (select auth.uid())
+        )
+    );
 
 DROP POLICY IF EXISTS "Allow authenticated users to insert own profile" ON public.profiles;
-CREATE POLICY "Allow authenticated users to insert own profile" ON public.profiles
-    FOR INSERT WITH CHECK ((select auth.uid()) = id);
 
 -- RLS policies for budget_entries
 DROP POLICY IF EXISTS "Allow public read access on budget_entries" ON public.budget_entries;
@@ -95,18 +98,45 @@ CREATE POLICY "Allow public read access on budget_entries" ON public.budget_entr
     FOR SELECT USING (true);
 
 DROP POLICY IF EXISTS "Allow authenticated write on budget_entries" ON public.budget_entries;
+DROP POLICY IF EXISTS "Allow authenticated insert on budget_entries" ON public.budget_entries;
 CREATE POLICY "Allow authenticated insert on budget_entries" ON public.budget_entries
     FOR INSERT TO authenticated
-    WITH CHECK ((select auth.uid()) = entered_by);
+    WITH CHECK (
+        (select auth.uid()) = entered_by
+        AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = (select auth.uid())
+        )
+    );
 
+DROP POLICY IF EXISTS "Allow authenticated update on budget_entries" ON public.budget_entries;
 CREATE POLICY "Allow authenticated update on budget_entries" ON public.budget_entries
     FOR UPDATE TO authenticated
-    USING ((select auth.uid()) = entered_by)
-    WITH CHECK ((select auth.uid()) = entered_by);
+    USING (
+        (select auth.uid()) = entered_by
+        AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = (select auth.uid())
+        )
+    )
+    WITH CHECK (
+        (select auth.uid()) = entered_by
+        AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = (select auth.uid())
+        )
+    );
 
+DROP POLICY IF EXISTS "Allow authenticated delete on budget_entries" ON public.budget_entries;
 CREATE POLICY "Allow authenticated delete on budget_entries" ON public.budget_entries
     FOR DELETE TO authenticated
-    USING ((select auth.uid()) = entered_by);
+    USING (
+        (select auth.uid()) = entered_by
+        AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = (select auth.uid())
+        )
+    );
 
 -- 8. Grant privileges to roles
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
@@ -114,7 +144,8 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON public.profiles TO anon, authenticated;
 GRANT SELECT ON public.budget_entries TO anon, authenticated;
 
-GRANT INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.profiles FROM authenticated;
+GRANT UPDATE (full_name) ON public.profiles TO authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.budget_entries TO authenticated;
 
 -- Drop redundant single-col index (covered by composite below)
