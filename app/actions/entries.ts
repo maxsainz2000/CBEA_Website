@@ -1,9 +1,10 @@
 'use server'
 
 
+import { revalidateTag } from 'next/cache'
 import { BudgetEntrySchema, BudgetEntry, BudgetEntryRecordSchema } from '../../lib/types'
 import { getOfficerAndClient } from '../../lib/auth/session'
-import { getEntries } from '../../lib/data/entries'
+import { BUDGET_ENTRIES_CACHE_TAG, getEntries } from '../../lib/data/entries'
 import { logger } from '../../lib/log'
 
 export type ActionResponse<T = unknown> =
@@ -68,19 +69,15 @@ export async function createEntry(data: unknown): Promise<ActionResponse<BudgetE
       return { success: false, error: 'An unexpected error occurred. Please try again.' }
     }
 
-    // 5. Cache invalidation: both / and /admin are dynamic routes (force-dynamic
-    //    + searchParams), so revalidatePath is a no-op. The admin UI calls
-    //    router.refresh() after success; the public homepage re-fetches on
-    //    next request. If we migrate to unstable_cache + tags later, switch
-    //    to revalidateTag('budget-entries', 'max') for stale-while-revalidate,
-    //    or updateTag('budget-entries') for immediate invalidation.
-    //    Note: single-arg revalidateTag(tag) is deprecated as of Next.js 15.5+.
-
     const parsed = BudgetEntryRecordSchema.safeParse(insertedData)
     if (!parsed.success) {
       logger.error('Schema validation failed on inserted data', { errors: parsed.error.issues })
       return { success: false, error: 'Inserted data failed schema validation.' }
     }
+
+    // 5. Invalidate cached public budget reads so subsequent requests see the new entry.
+    revalidateTag(BUDGET_ENTRIES_CACHE_TAG)
+
     return { success: true, data: parsed.data }
   } catch {
     logger.error('Unhandled action error', {
@@ -152,14 +149,15 @@ export async function updateEntry(id: string, data: unknown): Promise<ActionResp
       return { success: false, error: 'Failed to update entry. Please try again.' }
     }
 
-    // 5. Cache invalidation note: see createEntry comment. Dynamic routes,
-    //    router.refresh() handles admin; public homepage re-fetches on next request.
-
     const parsed = BudgetEntryRecordSchema.safeParse(updatedData)
     if (!parsed.success) {
       logger.error('Schema validation failed on updated data', { errors: parsed.error.issues })
       return { success: false, error: 'Updated data failed schema validation.' }
     }
+
+    // 5. Invalidate cached public budget reads so subsequent requests see the updated entry.
+    revalidateTag(BUDGET_ENTRIES_CACHE_TAG)
+
     return { success: true, data: parsed.data }
   } catch {
     logger.error('Unhandled action error', {
@@ -198,8 +196,8 @@ export async function deleteEntry(id: string): Promise<ActionResponse<{ id: stri
       return { success: false, error: 'Entry not found or you do not have permission to delete it.' }
     }
 
-    // 3. Cache invalidation note: see createEntry comment. Dynamic routes,
-    //    router.refresh() handles admin; public homepage re-fetches on next request.
+    // 3. Invalidate cached public budget reads so subsequent requests reflect the deletion.
+    revalidateTag(BUDGET_ENTRIES_CACHE_TAG)
 
     return { success: true, data: { id } }
   } catch {
