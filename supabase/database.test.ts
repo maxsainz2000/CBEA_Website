@@ -3,6 +3,7 @@
  */
 
 import { PGlite } from '@electric-sql/pglite';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -27,7 +28,7 @@ describe('Database Schema & Migration Setup', () => {
   let db: PGlite;
 
   beforeEach(async () => {
-    db = new PGlite();
+    db = new PGlite({ extensions: { pg_trgm } });
     await db.waitReady;
 
     // Create standard Supabase roles so RLS tests can switch to them
@@ -227,6 +228,33 @@ describe('Database Schema & Migration Setup', () => {
       WHERE tablename = 'budget_entries' AND indexname = 'budget_entries_semester_idx'
     `);
     expect(result.rows.length).toBe(0);
+  });
+
+  it('should have a GIN trigram index on description for ILIKE substring searches', async () => {
+    const result = await db.query<{ indexname: string; indexdef: string }>(`
+      SELECT indexname, indexdef FROM pg_indexes
+      WHERE tablename = 'budget_entries' AND indexname = 'budget_entries_description_trgm_idx'
+    `);
+    expect(result.rows.length).toBe(1);
+    expect(result.rows[0].indexdef).toMatch(/USING gin/i);
+    expect(result.rows[0].indexdef).toMatch(/gin_trgm_ops/i);
+  });
+
+  it('should use budget_entries_description_trgm_idx for ILIKE substring searches when seqscan is disabled', async () => {
+    const searchResult = await db.query<{ description: string }>(`
+      SELECT description FROM public.budget_entries
+      WHERE description ILIKE '%acquaintance%'
+    `);
+    expect(searchResult.rows.length).toBe(2);
+
+    await db.exec('SET enable_seqscan = off;');
+    const explainResult = await db.query<{ 'QUERY PLAN': string }>(`
+      EXPLAIN
+      SELECT * FROM public.budget_entries
+      WHERE description ILIKE '%acquaintance%'
+    `);
+    const planText = explainResult.rows.map((r) => r['QUERY PLAN']).join('\n');
+    expect(planText).toContain('budget_entries_description_trgm_idx');
   });
 
   describe('Row Level Security (RLS) Policies', () => {

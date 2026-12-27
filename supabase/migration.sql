@@ -1,5 +1,8 @@
 -- Production Migration File
 
+-- 1. Enable required extensions
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 -- 2. Create custom database types
 DO $$
 BEGIN
@@ -137,6 +140,10 @@ CREATE INDEX IF NOT EXISTS budget_entries_semester_date_created_idx
 -- Also supports ON DELETE SET NULL cascade from profiles
 CREATE INDEX IF NOT EXISTS budget_entries_entered_by_idx
   ON public.budget_entries (entered_by);
+
+-- GIN trigram index for getEntries substring search: WHERE description ILIKE '%...%'
+CREATE INDEX IF NOT EXISTS budget_entries_description_trgm_idx
+  ON public.budget_entries USING gin (description gin_trgm_ops);
 
 -- Postgres views for distinct filter values (replaces client-side dedupe)
 CREATE OR REPLACE VIEW public.distinct_semesters WITH (security_invoker = on) AS
