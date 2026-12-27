@@ -367,7 +367,6 @@ describe('Budget Entries API and Server Actions', () => {
         status: 'ok',
         data: {
           entries: mockEntries,
-          totalCount: 0,
           hasMore: false,
         },
       })

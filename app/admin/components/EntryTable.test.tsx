@@ -171,7 +171,6 @@ describe('EntryTable Component', () => {
       data: {
         entries: mockNextEntries,
         hasMore: false,
-        totalCount: 3,
       },
     });
 

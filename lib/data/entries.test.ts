@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getEntries, getSummaryStats, getLastUpdatedDate } from './entries';
 import { createClient } from '../supabase/server';
+import { logger } from '../log';
 
 vi.mock('../supabase/server', () => ({
   createClient: vi.fn(),
@@ -15,7 +16,23 @@ describe('getEntries', () => {
     vi.clearAllMocks();
   });
 
-  const setupMockSupabase = (data: any, error: any, count: number | null = null) => {
+  const makeValidRow = (index: number) => ({
+    id: `d0d0d0d0-d0d0-d0d0-d0d0-${String(index).padStart(12, '0')}`,
+    type: 'income',
+    description: `Entry ${index}`,
+    category: 'Fees',
+    amount: 100,
+    date: '2025-01-15',
+    semester: '1st Sem',
+    academic_year: '2024-2025',
+    notes: null,
+    status: 'paid',
+    entered_by: 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001',
+    created_at: '2025-01-15T00:00:00Z',
+    updated_at: '2025-01-15T00:00:00Z',
+  });
+
+  const setupMockSupabase = (data: any, error: any) => {
     mockQuery = {
       select: vi.fn().mockImplementation(() => mockQuery),
       eq: vi.fn().mockImplementation(() => mockQuery),
@@ -24,7 +41,7 @@ describe('getEntries', () => {
       range: vi.fn().mockImplementation(() => mockQuery),
       limit: vi.fn().mockImplementation(() => mockQuery),
       then: vi.fn().mockImplementation((onfulfilled) => {
-        return Promise.resolve({ data, error, count }).then(onfulfilled);
+        return Promise.resolve({ data, error }).then(onfulfilled);
       }),
     };
 
@@ -59,7 +76,7 @@ describe('getEntries', () => {
   });
 
   it('returns ok status with empty array when Supabase returns no data', async () => {
-    setupMockSupabase(null, null, 0);
+    setupMockSupabase(null, null);
 
     const result = await getEntries();
 
@@ -67,29 +84,16 @@ describe('getEntries', () => {
       status: 'ok',
       data: {
         entries: [],
-        totalCount: 0,
         hasMore: false,
       },
     });
+    expect(mockQuery.select).toHaveBeenCalledWith('*');
+    expect(mockQuery.range).toHaveBeenCalledWith(0, 50);
   });
 
-  it('returns paginated data with correct hasMore and totalCount', async () => {
-    const mockData = Array(60).fill({
-      id: 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001',
-      type: 'income',
-      description: 'a',
-      category: 'Fees',
-      amount: 100,
-      date: '2025-01-15',
-      semester: '1st Sem',
-      academic_year: '2024-2025',
-      notes: null,
-      status: 'paid',
-      entered_by: 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001',
-      created_at: '2025-01-15T00:00:00Z',
-      updated_at: '2025-01-15T00:00:00Z',
-    });
-    setupMockSupabase(mockData.slice(0, 50), null, 60);
+  it('returns paginated data with hasMore true when lookahead row is present', async () => {
+    const mockData = Array.from({ length: 51 }, (_, i) => makeValidRow(i + 1));
+    setupMockSupabase(mockData, null);
 
     const result = await getEntries({ page: 1, pageSize: 50 });
 
@@ -97,11 +101,67 @@ describe('getEntries', () => {
       status: 'ok',
       data: {
         entries: mockData.slice(0, 50),
-        totalCount: 60,
         hasMore: true,
       },
     });
-    expect(mockQuery.range).toHaveBeenCalledWith(0, 49);
+    expect(mockQuery.select).toHaveBeenCalledWith('*');
+    expect(mockQuery.range).toHaveBeenCalledWith(0, 50);
+  });
+
+  it('returns hasMore false when row count exactly matches pageSize', async () => {
+    const mockData = Array.from({ length: 50 }, (_, i) => makeValidRow(i + 1));
+    setupMockSupabase(mockData, null);
+
+    const result = await getEntries({ page: 1, pageSize: 50 });
+
+    expect(result).toEqual({
+      status: 'ok',
+      data: {
+        entries: mockData,
+        hasMore: false,
+      },
+    });
+    expect(mockQuery.select).toHaveBeenCalledWith('*');
+    expect(mockQuery.range).toHaveBeenCalledWith(0, 50);
+  });
+
+  it('returns hasMore false for a partial page and computes range for subsequent pages', async () => {
+    const mockData = Array.from({ length: 12 }, (_, i) => makeValidRow(i + 1));
+    setupMockSupabase(mockData, null);
+
+    const result = await getEntries({ page: 2, pageSize: 50 });
+
+    expect(result).toEqual({
+      status: 'ok',
+      data: {
+        entries: mockData,
+        hasMore: false,
+      },
+    });
+    expect(mockQuery.range).toHaveBeenCalledWith(50, 100);
+  });
+
+  it('preserves hasMore when an invalid row exists inside the page and skips validating the lookahead row', async () => {
+    const loggerErrorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const validRows = Array.from({ length: 50 }, (_, i) => makeValidRow(i + 1));
+    const invalidRowInPage = { ...makeValidRow(99), amount: -50 };
+    const invalidLookaheadRow = { ...makeValidRow(100), amount: -999 };
+    const rawRows = [validRows[0], invalidRowInPage, ...validRows.slice(2), invalidLookaheadRow];
+    setupMockSupabase(rawRows, null);
+
+    const result = await getEntries({ page: 1, pageSize: 50 });
+
+    expect(result.status).toBe('ok');
+    if (result.status === 'ok') {
+      expect(result.data.entries).toHaveLength(49);
+      expect(result.data.hasMore).toBe(true);
+    }
+    expect(loggerErrorSpy).toHaveBeenCalledTimes(1);
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      'Invalid budget entry database row',
+      expect.objectContaining({ id: invalidRowInPage.id })
+    );
+    loggerErrorSpy.mockRestore();
   });
 
   it('NEVER returns mock data', async () => {

@@ -12,13 +12,13 @@ export async function getEntries(filters?: {
   search?: string;
   page?: number;       // 1-indexed page number, default 1
   pageSize?: number;   // entries per page, default 50, max 100
-}): Promise<DataResult<{ entries: BudgetEntry[]; totalCount: number; hasMore: boolean }>> {
+}): Promise<DataResult<{ entries: BudgetEntry[]; hasMore: boolean }>> {
   const page = Math.max(1, filters?.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, filters?.pageSize ?? 50));
 
   try {
     const supabase = await createClient();
-    let query = supabase.from('budget_entries').select('*', { count: 'exact' });
+    let query = supabase.from('budget_entries').select('*');
 
     if (filters?.semester) query = query.eq('semester', filters.semester);
     if (filters?.category) query = query.eq('category', filters.category);
@@ -31,9 +31,9 @@ export async function getEntries(filters?: {
     query = query
       .order('date', { ascending: false })
       .order('created_at', { ascending: false })
-      .range((page - 1) * pageSize, page * pageSize - 1);
+      .range((page - 1) * pageSize, page * pageSize);
 
-    const { data, error, count } = await query;
+    const { data, error } = await query;
 
     if (error) {
       logger.error('Database error fetching entries', {
@@ -42,27 +42,26 @@ export async function getEntries(filters?: {
       return { status: 'error', message: "We couldn't load budget entries. Please try again later." };
     }
 
-    const totalCount = count ?? 0;
+    const rawRows = data ?? [];
+    const hasMore = rawRows.length > pageSize;
+    const pageRows = rawRows.slice(0, pageSize);
     const validatedEntries: BudgetEntry[] = [];
-    if (data) {
-      for (const row of data) {
-        const parsed = BudgetEntryRecordSchema.safeParse(row);
-        if (parsed.success) {
-          validatedEntries.push(parsed.data);
-        } else {
-          logger.error('Invalid budget entry database row', {
-            id: row.id,
-            errors: parsed.error.issues,
-          });
-        }
+    for (const row of pageRows) {
+      const parsed = BudgetEntryRecordSchema.safeParse(row);
+      if (parsed.success) {
+        validatedEntries.push(parsed.data);
+      } else {
+        logger.error('Invalid budget entry database row', {
+          id: row.id,
+          errors: parsed.error.issues,
+        });
       }
     }
     return {
       status: 'ok',
       data: {
         entries: validatedEntries,
-        totalCount,
-        hasMore: page * pageSize < totalCount,
+        hasMore,
       },
     };
   } catch {
