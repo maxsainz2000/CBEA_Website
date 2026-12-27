@@ -16,6 +16,11 @@ export type BudgetEntry = {
   updated_at: string;
 };
 
+export type BudgetEntryListItem = Pick<
+  BudgetEntry,
+  'id' | 'type' | 'description' | 'category' | 'amount' | 'date' | 'status'
+>;
+
 export const BudgetEntrySchema = z.object({
   type: z.enum(['income', 'expense'], {
     errorMap: () => ({ message: "Type must be either 'income' or 'expense'" }),
@@ -36,6 +41,17 @@ export const BudgetEntrySchema = z.object({
   notes: z.string().nullable().optional(),
   status: z.enum(['paid', 'pending', 'flagged']).default('paid'),
 })
+
+export const BudgetEntryListItemSchema = BudgetEntrySchema.pick({
+  type: true,
+  description: true,
+  category: true,
+  amount: true,
+  date: true,
+  status: true,
+}).extend({
+  id: z.string().uuid(),
+});
 
 export const BudgetEntryRecordSchema = BudgetEntrySchema.extend({
   id: z.string().uuid(),

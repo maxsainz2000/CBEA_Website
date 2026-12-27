@@ -2,13 +2,13 @@
 
 import { useState, useTransition, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { BudgetEntry } from '@/lib/types';
+import { BudgetEntryListItem } from '@/lib/types';
 import { deleteEntry, fetchEntriesAction } from '@/app/actions/entries';
 import { formatCentavos } from '@/lib/format/currency';
 import { formatISODate } from '@/lib/format/date';
 
 interface EntryTableProps {
-  entries: BudgetEntry[];
+  entries: BudgetEntryListItem[];
   hasMoreInitial?: boolean;
   semester?: string;
   initialPage?: number;
@@ -20,7 +20,7 @@ export default function EntryTable({
   semester,
   initialPage = 1,
 }: EntryTableProps) {
-  const [displayedEntries, setDisplayedEntries] = useState<BudgetEntry[]>(entries);
+  const [displayedEntries, setDisplayedEntries] = useState<BudgetEntryListItem[]>(entries);
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [hasMore, setHasMore] = useState(hasMoreInitial);
   const [isLoadingMore, setIsLoadingMore] = useState(false);

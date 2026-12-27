@@ -1,13 +1,13 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import BudgetEntryList from './BudgetEntryList';
-import { BudgetEntry } from '../../lib/types';
+import { BudgetEntryListItem } from '../../lib/types';
 
 vi.mock('@/app/actions/entries', () => ({
   fetchEntriesAction: vi.fn(),
 }));
 
-const mockEntries: BudgetEntry[] = [
+const mockEntries: BudgetEntryListItem[] = [
   {
     id: 'b1',
     type: 'income',
@@ -15,13 +15,7 @@ const mockEntries: BudgetEntry[] = [
     category: 'Fees',
     amount: 150000, // ₱1,500.00
     date: '2025-01-15',
-    semester: '1st Sem',
-    academic_year: '2024-2025',
-    notes: 'Test note',
     status: 'paid',
-    entered_by: 'officer-1',
-    created_at: '2025-01-15T00:00:00Z',
-    updated_at: '2025-01-15T00:00:00Z',
   },
   {
     id: 'b2',
@@ -30,13 +24,7 @@ const mockEntries: BudgetEntry[] = [
     category: 'Supplies',
     amount: 50000, // -₱500.00
     date: '2025-01-16',
-    semester: '1st Sem',
-    academic_year: '2024-2025',
-    notes: null,
     status: 'pending',
-    entered_by: 'officer-1',
-    created_at: '2025-01-16T00:00:00Z',
-    updated_at: '2025-01-16T00:00:00Z',
   },
 ];
 
@@ -105,7 +93,7 @@ describe('BudgetEntryList Component', () => {
   });
 
   it('renders Load More button and handles loadMore action', async () => {
-    const mockNextEntries: BudgetEntry[] = [
+    const mockNextEntries: BudgetEntryListItem[] = [
       {
         id: 'b3',
         type: 'income',
@@ -113,13 +101,7 @@ describe('BudgetEntryList Component', () => {
         category: 'Fees',
         amount: 200000,
         date: '2025-01-17',
-        semester: '1st Sem',
-        academic_year: '2024-2025',
-        notes: null,
         status: 'paid',
-        entered_by: 'officer-1',
-        created_at: '2025-01-17T00:00:00Z',
-        updated_at: '2025-01-17T00:00:00Z',
       },
     ];
 

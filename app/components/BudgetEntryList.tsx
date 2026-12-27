@@ -1,15 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { BudgetEntry } from '../../lib/types';
+import { BudgetEntryListItem } from '../../lib/types';
 import { formatCentavos } from '@/lib/format/currency';
 import { formatISODate } from '@/lib/format/date';
 import { fetchEntriesAction } from '@/app/actions/entries';
 
 interface BudgetEntryListProps {
-  entries: BudgetEntry[];
+  entries: BudgetEntryListItem[];
   emptyMessage?: string;
-  onEntryClick?: (entry: BudgetEntry) => void;
+  onEntryClick?: (entry: BudgetEntryListItem) => void;
   hasMoreInitial?: boolean;
   semester?: string;
   category?: string;
@@ -27,7 +27,7 @@ export default function BudgetEntryList({
   search,
   initialPage = 1,
 }: BudgetEntryListProps) {
-  const [displayedEntries, setDisplayedEntries] = useState<BudgetEntry[]>(entries);
+  const [displayedEntries, setDisplayedEntries] = useState<BudgetEntryListItem[]>(entries);
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [hasMore, setHasMore] = useState(hasMoreInitial);
   const [isLoadingMore, setIsLoadingMore] = useState(false);

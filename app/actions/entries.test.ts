@@ -346,13 +346,7 @@ describe('Budget Entries API and Server Actions', () => {
           category: 'A',
           amount: 100,
           date: '2026-07-11',
-          semester: '1st Sem',
-          academic_year: '2025-2026',
-          notes: null,
           status: 'paid',
-          entered_by: 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001',
-          created_at: '2026-07-11T00:00:00Z',
-          updated_at: '2026-07-11T00:00:00Z',
         },
       ]
       currentMockQuery = new MockQuery(mockEntries)

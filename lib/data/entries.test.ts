@@ -81,13 +81,7 @@ describe('getEntries', () => {
       category: 'Fees',
       amount: 100,
       date: '2025-01-15',
-      semester: '1st Sem',
-      academic_year: '2024-2025',
-      notes: null,
       status: 'paid',
-      entered_by: 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001',
-      created_at: '2025-01-15T00:00:00Z',
-      updated_at: '2025-01-15T00:00:00Z',
     });
     setupMockSupabase(mockData.slice(0, 50), null, 60);
 
@@ -102,6 +96,62 @@ describe('getEntries', () => {
       },
     });
     expect(mockQuery.range).toHaveBeenCalledWith(0, 49);
+  });
+
+  it('projects only the seven display columns and omits unused fields', async () => {
+    const rawRow = {
+      id: 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001',
+      type: 'expense',
+      description: 'Event Banner',
+      category: 'Marketing',
+      amount: 25000,
+      date: '2025-02-01',
+      status: 'paid',
+      semester: '2nd Sem',
+      academic_year: '2024-2025',
+      notes: 'Long unbounded note text that should not be projected',
+      entered_by: 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d002',
+      created_at: '2025-02-01T00:00:00Z',
+      updated_at: '2025-02-01T00:00:00Z',
+    };
+    setupMockSupabase([rawRow], null, 1);
+
+    const result = await getEntries({ semester: '2nd Sem' });
+
+    expect(mockQuery.select).toHaveBeenCalledWith(
+      'id, type, description, category, amount, date, status',
+      { count: 'exact' }
+    );
+    const selectColumns = mockQuery.select.mock.calls[0][0] as string;
+    for (const omitted of [
+      'notes',
+      'semester',
+      'academic_year',
+      'entered_by',
+      'created_at',
+      'updated_at',
+    ]) {
+      expect(selectColumns).not.toContain(omitted);
+    }
+
+    expect(result).toEqual({
+      status: 'ok',
+      data: {
+        entries: [
+          {
+            id: 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001',
+            type: 'expense',
+            description: 'Event Banner',
+            category: 'Marketing',
+            amount: 25000,
+            date: '2025-02-01',
+            status: 'paid',
+          },
+        ],
+        totalCount: 1,
+        hasMore: false,
+      },
+    });
   });
 
   it('NEVER returns mock data', async () => {
