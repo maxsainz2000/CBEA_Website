@@ -28,12 +28,32 @@ export default function EntryTable({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const confirmBtnRef = useRef<HTMLButtonElement>(null);
+  const tableWrapperRef = useRef<HTMLDivElement>(null);
+  const deleteBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const pendingFocusTargetRef = useRef<
+    { type: 'row'; id: string } | { type: 'wrapper' } | null
+  >(null);
 
   useEffect(() => {
-    if (deletingId) {
+    if (deletingId && !isPending) {
       confirmBtnRef.current?.focus();
     }
-  }, [deletingId]);
+  }, [deletingId, isPending]);
+
+  useEffect(() => {
+    if (!deletingId && pendingFocusTargetRef.current) {
+      const target = pendingFocusTargetRef.current;
+      pendingFocusTargetRef.current = null;
+      if (target.type === 'row') {
+        const btn = deleteBtnRefs.current.get(target.id);
+        if (btn) {
+          btn.focus();
+          return;
+        }
+      }
+      tableWrapperRef.current?.focus();
+    }
+  }, [deletingId, displayedEntries]);
 
   useEffect(() => {
     setDisplayedEntries(entries);
@@ -62,12 +82,33 @@ export default function EntryTable({
       const result = await deleteEntry(id);
       if (result.success) {
         setDeletingId(null);
-        setDisplayedEntries((prev) => prev.filter((e) => e.id !== id));
+        setDisplayedEntries((prev) => {
+          const deletedIndex = prev.findIndex((e) => e.id === id);
+          const remaining = prev.filter((e) => e.id !== id);
+          if (remaining.length === 0) {
+            pendingFocusTargetRef.current = { type: 'wrapper' };
+          } else {
+            const nextIndex =
+              deletedIndex >= 0 && deletedIndex < remaining.length
+                ? deletedIndex
+                : remaining.length - 1;
+            pendingFocusTargetRef.current = {
+              type: 'row',
+              id: remaining[nextIndex].id,
+            };
+          }
+          return remaining;
+        });
       } else {
         setError(result.error || 'Failed to delete the entry.');
       }
     });
   };
+
+  const trimmedSemester = semester?.trim();
+  const tableCaption = trimmedSemester
+    ? `Budget records for ${trimmedSemester}`
+    : 'Budget records';
 
   return (
     <div className="w-full flex flex-col gap-sm">
@@ -77,17 +118,22 @@ export default function EntryTable({
         </div>
       )}
 
-      <div className="overflow-x-auto border border-outline">
+      <div
+        ref={tableWrapperRef}
+        tabIndex={-1}
+        className="overflow-x-auto border border-outline"
+      >
         <table className="data-table" data-testid="admin-entry-table">
+          <caption className="sr-only">{tableCaption}</caption>
           <thead>
             <tr>
-              <th className="select-none">Date</th>
-              <th className="select-none">Type</th>
-              <th className="select-none">Description</th>
-              <th className="select-none">Category</th>
-              <th className="select-none amount-col text-right">Amount</th>
-              <th className="select-none">Status</th>
-              <th className="select-none text-right">Actions</th>
+              <th scope="col" className="select-none">Date</th>
+              <th scope="col" className="select-none">Type</th>
+              <th scope="col" className="select-none">Description</th>
+              <th scope="col" className="select-none">Category</th>
+              <th scope="col" className="select-none amount-col text-right">Amount</th>
+              <th scope="col" className="select-none">Status</th>
+              <th scope="col" className="select-none text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -117,7 +163,7 @@ export default function EntryTable({
                         {isIncome ? 'Income' : 'Expense'}
                       </span>
                     </td>
-                    <td className="max-w-xs truncate" title={entry.description}>
+                    <td className="max-w-xs whitespace-normal break-words">
                       {entry.description}
                     </td>
                     <td className="whitespace-nowrap">{entry.category}</td>
@@ -138,15 +184,27 @@ export default function EntryTable({
                             disabled={isPending}
                             className="btn-danger flex items-center justify-center cursor-pointer select-none text-body-sm h-12 px-sm"
                             type="button"
+                            aria-label={
+                              isPending
+                                ? `Deleting... ${entry.description}`
+                                : `Confirm Delete? ${entry.description}`
+                            }
                             data-testid={`confirm-delete-${entry.id}`}
                           >
                             {isPending ? 'Deleting...' : 'Confirm Delete?'}
                           </button>
                           <button
-                            onClick={() => setDeletingId(null)}
+                            onClick={() => {
+                              pendingFocusTargetRef.current = {
+                                type: 'row',
+                                id: entry.id,
+                              };
+                              setDeletingId(null);
+                            }}
                             disabled={isPending}
                             className="btn-ghost flex items-center justify-center cursor-pointer select-none text-body-sm h-12 px-sm"
                             type="button"
+                            aria-label={`Cancel deleting ${entry.description}`}
                             data-testid={`cancel-delete-${entry.id}`}
                           >
                             Cancel
@@ -157,17 +215,26 @@ export default function EntryTable({
                           <Link
                             href={`/admin/edit/${entry.id}`}
                             className="btn-ghost flex items-center justify-center text-body-sm h-12 px-sm select-none"
+                            aria-label={`Edit ${entry.description}`}
                             data-testid={`edit-btn-${entry.id}`}
                           >
                             Edit
                           </Link>
                           <button
+                            ref={(el) => {
+                              if (el) {
+                                deleteBtnRefs.current.set(entry.id, el);
+                              } else {
+                                deleteBtnRefs.current.delete(entry.id);
+                              }
+                            }}
                             onClick={() => {
                               setError(null);
                               setDeletingId(entry.id);
                             }}
                             className="btn-ghost-danger flex items-center justify-center cursor-pointer text-body-sm h-12 px-sm select-none"
                             type="button"
+                            aria-label={`Delete ${entry.description}`}
                             data-testid={`delete-btn-${entry.id}`}
                           >
                             Delete

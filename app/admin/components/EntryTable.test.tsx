@@ -197,4 +197,155 @@ describe('EntryTable Component', () => {
       expect(screen.queryByTestId('admin-load-more-btn')).toBeNull();
     });
   });
+
+  describe('Accessibility: table semantics, row labels, wrapping, and focus recovery', () => {
+    it('renders sr-only caption with semester when provided and fallback caption when omitted or empty', () => {
+      const { rerender } = render(
+        <EntryTable entries={mockEntries} semester="1st Sem" />
+      );
+
+      const table = screen.getByTestId('admin-entry-table');
+      const caption = table.querySelector('caption');
+      expect(caption).toBeInTheDocument();
+      expect(caption).toHaveClass('sr-only');
+      expect(caption).toHaveTextContent('Budget records for 1st Sem');
+
+      rerender(<EntryTable entries={mockEntries} />);
+      expect(table.querySelector('caption')).toHaveTextContent('Budget records');
+
+      rerender(<EntryTable entries={mockEntries} semester="   " />);
+      expect(table.querySelector('caption')).toHaveTextContent('Budget records');
+    });
+
+    it('sets scope="col" on all seven table column headers', () => {
+      render(<EntryTable entries={mockEntries} semester="1st Sem" />);
+
+      const headers = screen.getAllByRole('columnheader');
+      expect(headers).toHaveLength(7);
+      headers.forEach((header) => {
+        expect(header).toHaveAttribute('scope', 'col');
+      });
+    });
+
+    it('provides row-specific aria-labels starting with visible text for Edit, Delete, Confirm Delete?, and Cancel', () => {
+      render(<EntryTable entries={mockEntries} />);
+
+      const editB1 = screen.getByTestId('edit-btn-b1');
+      const deleteB1 = screen.getByTestId('delete-btn-b1');
+      const editB2 = screen.getByTestId('edit-btn-b2');
+      const deleteB2 = screen.getByTestId('delete-btn-b2');
+
+      expect(editB1).toHaveAttribute('aria-label', 'Edit Membership Fees');
+      expect(deleteB1).toHaveAttribute('aria-label', 'Delete Membership Fees');
+      expect(editB2).toHaveAttribute('aria-label', 'Edit Office Supplies');
+      expect(deleteB2).toHaveAttribute('aria-label', 'Delete Office Supplies');
+
+      fireEvent.click(deleteB1);
+
+      const confirmB1 = screen.getByTestId('confirm-delete-b1');
+      const cancelB1 = screen.getByTestId('cancel-delete-b1');
+
+      expect(confirmB1).toHaveAttribute(
+        'aria-label',
+        'Confirm Delete? Membership Fees'
+      );
+      expect(cancelB1).toHaveAttribute(
+        'aria-label',
+        'Cancel deleting Membership Fees'
+      );
+    });
+
+    it('wraps description cells without truncate or mouse-only title attribute', () => {
+      render(<EntryTable entries={mockEntries} />);
+
+      const descCell = screen.getByText('Membership Fees');
+      expect(descCell.tagName).toBe('TD');
+      expect(descCell).toHaveClass('max-w-xs', 'whitespace-normal', 'break-words');
+      expect(descCell).not.toHaveClass('truncate');
+      expect(descCell).not.toHaveAttribute('title');
+    });
+
+    it('restores focus to the row Delete button when Cancel is clicked', async () => {
+      render(<EntryTable entries={mockEntries} />);
+
+      fireEvent.click(screen.getByTestId('delete-btn-b1'));
+      expect(screen.getByTestId('confirm-delete-b1')).toHaveFocus();
+
+      fireEvent.click(screen.getByTestId('cancel-delete-b1'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('delete-btn-b1')).toHaveFocus();
+      });
+    });
+
+    it('moves focus to the next row Delete button after deleting a non-last row', async () => {
+      (deleteEntry as ReturnType<typeof vi.fn>).mockResolvedValue({ success: true });
+
+      const threeEntries: BudgetEntry[] = [
+        ...mockEntries,
+        {
+          ...mockEntries[0],
+          id: 'b3',
+          description: 'Event Venue',
+        },
+      ];
+
+      render(<EntryTable entries={threeEntries} />);
+
+      fireEvent.click(screen.getByTestId('delete-btn-b1'));
+      fireEvent.click(screen.getByTestId('confirm-delete-b1'));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('entry-row-b1')).toBeNull();
+        expect(screen.getByTestId('delete-btn-b2')).toHaveFocus();
+      });
+    });
+
+    it('moves focus to the previous row Delete button after deleting the last row', async () => {
+      (deleteEntry as ReturnType<typeof vi.fn>).mockResolvedValue({ success: true });
+
+      render(<EntryTable entries={mockEntries} />);
+
+      fireEvent.click(screen.getByTestId('delete-btn-b2'));
+      fireEvent.click(screen.getByTestId('confirm-delete-b2'));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('entry-row-b2')).toBeNull();
+        expect(screen.getByTestId('delete-btn-b1')).toHaveFocus();
+      });
+    });
+
+    it('moves focus to the table wrapper when deleting the only remaining row', async () => {
+      (deleteEntry as ReturnType<typeof vi.fn>).mockResolvedValue({ success: true });
+
+      render(<EntryTable entries={[mockEntries[0]]} />);
+
+      const tableWrapper = screen.getByTestId('admin-entry-table').parentElement;
+      expect(tableWrapper).toHaveAttribute('tabindex', '-1');
+
+      fireEvent.click(screen.getByTestId('delete-btn-b1'));
+      fireEvent.click(screen.getByTestId('confirm-delete-b1'));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('entry-row-b1')).toBeNull();
+        expect(tableWrapper).toHaveFocus();
+      });
+    });
+
+    it('keeps focus on the confirmation control when deleteEntry fails', async () => {
+      (deleteEntry as ReturnType<typeof vi.fn>).mockResolvedValue({
+        success: false,
+        error: 'Database error',
+      });
+
+      render(<EntryTable entries={mockEntries} />);
+
+      fireEvent.click(screen.getByTestId('delete-btn-b1'));
+      const confirmBtn = screen.getByTestId('confirm-delete-b1');
+      fireEvent.click(confirmBtn);
+
+      await screen.findByTestId('table-error-message');
+      expect(screen.getByTestId('confirm-delete-b1')).toHaveFocus();
+    });
+  });
 });
