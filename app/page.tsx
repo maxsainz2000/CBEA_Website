@@ -121,7 +121,7 @@ export default function Homepage({ searchParams }: PageProps) {
       <main className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg">
         {/* Page Title Header */}
         <header className="flex flex-col gap-xs mb-sm">
-          <span className="font-label-caps text-label-caps text-primary uppercase tracking-label-caps select-none">
+          <span className="font-label-caps text-label-caps text-primary-text uppercase tracking-label-caps select-none">
             Public Transparency Portal
           </span>
           <h1 className="font-headline-display text-headline-display font-light text-on-background leading-headline-display tracking-tight">

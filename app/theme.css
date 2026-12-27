@@ -2,7 +2,7 @@
   --color-on-primary: #000000;
   --color-background: #ffffff;
   --color-on-background: #000000;
-  --color-secondary: #7a7a7a;
+  --color-secondary: #595959;
   --color-tertiary: #4a4a4a;
   --color-surface: #f4f4f4;
   --color-outline: #e0e0e0;
@@ -13,6 +13,7 @@
   --color-error: #c81000;
   --color-warning: #f09609;
   --color-primary: #8cbf26;
+  --color-primary-text: #4a6b0d;
   --font-caption: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-body-sm: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-body-sm-strong: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
@@ -185,8 +186,8 @@
   cursor: pointer;
   transition: color 150ms ease-out;
 }
-.pivot-tab:hover { color: var(--color-primary); }
-.pivot-tab-active { color: var(--color-primary); }
+.pivot-tab:hover { color: var(--color-primary-text); }
+.pivot-tab-active { color: var(--color-primary-text); }
 .pivot-tab:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
@@ -238,7 +239,7 @@
 
 .btn-ghost {
   background: transparent;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-family: var(--font-body-sm-strong);
   font-weight: var(--font-weight-body-sm-strong);
   border: 0;

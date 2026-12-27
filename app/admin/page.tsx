@@ -83,7 +83,7 @@ export default async function AdminPage({ searchParams }: PageProps) {
       <main className="flex-1 w-full max-w-5xl mx-auto px-margin-mobile md:px-margin py-lg md:py-xl flex flex-col gap-lg animate-slide-in-fade">
         <header className="flex flex-col md:flex-row md:items-end md:justify-between gap-md mb-sm">
           <div className="flex flex-col gap-xs">
-            <span className="font-label-caps text-label-caps text-primary uppercase tracking-label-caps select-none">
+            <span className="font-label-caps text-label-caps text-primary-text uppercase tracking-label-caps select-none">
               Administrative Access
             </span>
             <h1 className="font-headline-display text-headline-display font-light text-on-background leading-headline-display tracking-tight">
