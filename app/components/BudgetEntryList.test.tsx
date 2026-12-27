@@ -129,7 +129,6 @@ describe('BudgetEntryList Component', () => {
       data: {
         entries: mockNextEntries,
         hasMore: false,
-        totalCount: 3,
       },
     });
 

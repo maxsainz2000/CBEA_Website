@@ -35,7 +35,7 @@ describe('Homepage Component', () => {
 
   it('renders synchronous Homepage wrapper with Title and fallback loader', async () => {
     mockGetSemesters.mockResolvedValue({ status: 'ok', data: [] });
-    mockGetEntries.mockResolvedValue({ status: 'ok', data: { entries: [], totalCount: 0, hasMore: false } });
+    mockGetEntries.mockResolvedValue({ status: 'ok', data: { entries: [], hasMore: false } });
     mockGetSummaryStats.mockResolvedValue({ status: 'ok', data: { totalCollected: 0, totalSpent: 0, remainingBalance: 0 } });
     mockGetCategories.mockResolvedValue({ status: 'ok', data: [] });
 
@@ -78,7 +78,6 @@ describe('HomepageContent Component', () => {
             updated_at: '2026-07-20T00:00:00Z',
           },
         ],
-        totalCount: 1,
         hasMore: false,
       },
     });
@@ -153,7 +152,7 @@ describe('HomepageContent Component', () => {
     });
     mockGetEntries.mockResolvedValue({
       status: 'ok',
-      data: { entries: [], totalCount: 0, hasMore: false },
+      data: { entries: [], hasMore: false },
     });
     mockGetSummaryStats.mockResolvedValue({
       status: 'ok',

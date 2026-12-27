@@ -83,7 +83,6 @@ describe('AdminPage Component', () => {
             updated_at: '2026-07-20T00:00:00Z',
           },
         ],
-        totalCount: 1,
         hasMore: false,
       },
     });
