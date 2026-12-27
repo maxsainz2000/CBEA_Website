@@ -1,3 +1,8 @@
+const phpNumberFormatter = new Intl.NumberFormat('en-PH', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 /**
  * Format centavos as a Philippine Peso string.
  * @param centavos - Amount in centavos (integer).
@@ -10,10 +15,7 @@ export function formatCentavos(
 ): string {
   const isNegative = centavos < 0;
   const absValue = Math.abs(centavos) / 100;
-  const formattedNum = absValue.toLocaleString('en-PH', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  const formattedNum = phpNumberFormatter.format(absValue);
   const prefix = opts.sign
     ? (isNegative ? '-' : '+')
     : (isNegative ? '-' : '');
