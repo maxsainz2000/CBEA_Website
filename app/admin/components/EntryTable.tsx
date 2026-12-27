@@ -24,6 +24,7 @@ export default function EntryTable({
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [hasMore, setHasMore] = useState(hasMoreInitial);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [liveMessage, setLiveMessage] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -39,21 +40,38 @@ export default function EntryTable({
     setDisplayedEntries(entries);
     setCurrentPage(initialPage);
     setHasMore(hasMoreInitial);
+    setLiveMessage('');
   }, [entries, hasMoreInitial, initialPage]);
 
   const loadMore = async () => {
     setIsLoadingMore(true);
+    setLiveMessage('Loading more budget entries...');
     const nextPage = currentPage + 1;
-    const result = await fetchEntriesAction({
-      semester,
-      page: nextPage,
-    });
-    if (result.status === 'ok') {
-      setDisplayedEntries((prev) => [...prev, ...result.data.entries]);
-      setCurrentPage(nextPage);
-      setHasMore(result.data.hasMore);
+    try {
+      const result = await fetchEntriesAction({
+        semester,
+        page: nextPage,
+      });
+      if (result.status === 'ok') {
+        const count = result.data.entries.length;
+        setDisplayedEntries((prev) => [...prev, ...result.data.entries]);
+        setCurrentPage(nextPage);
+        setHasMore(result.data.hasMore);
+        setLiveMessage(
+          count === 0
+            ? 'No additional budget entries found.'
+            : count === 1
+            ? 'Loaded 1 more budget entry.'
+            : `Loaded ${count} more budget entries.`
+        );
+      } else {
+        setLiveMessage(result.message || 'Failed to load more budget entries.');
+      }
+    } catch {
+      setLiveMessage('Failed to load more budget entries.');
+    } finally {
+      setIsLoadingMore(false);
     }
-    setIsLoadingMore(false);
   };
 
   const handleDelete = (id: string) => {
@@ -185,6 +203,7 @@ export default function EntryTable({
       {hasMore && (
         <div className="flex justify-center p-md border border-t-0 border-outline bg-surface">
           <button
+            type="button"
             onClick={loadMore}
             disabled={isLoadingMore}
             className="btn-ghost uppercase tracking-wider font-body-sm-strong select-none"
@@ -194,6 +213,15 @@ export default function EntryTable({
           </button>
         </div>
       )}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+        data-testid="admin-load-more-status"
+      >
+        {liveMessage}
+      </div>
     </div>
   );
 }

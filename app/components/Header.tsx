@@ -9,11 +9,11 @@ interface HeaderProps {
 
 export default function Header({ isLoggedIn = false, onLogout }: HeaderProps) {
   return (
-    <header className="w-full h-12 flex items-center justify-between border-b border-outline bg-background px-margin-mobile md:px-margin">
+    <header className="w-full min-h-12 flex flex-wrap items-center justify-between py-xs gap-xs border-b border-outline bg-background px-margin-mobile md:px-margin">
       <span className="font-headline-sm text-headline-sm text-on-background select-none">
         CBEA Student Council
       </span>
-      <nav aria-label="Primary" className="flex items-center gap-sm">
+      <nav aria-label="Primary" className="flex flex-wrap items-center gap-sm">
         {isLoggedIn ? (
           <>
             <Link href="/admin" className="btn-ghost flex items-center justify-center">
