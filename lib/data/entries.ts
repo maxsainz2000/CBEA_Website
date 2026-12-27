@@ -1,5 +1,11 @@
 import { createClient } from '../supabase/server'
-import { BudgetEntry, BudgetEntryRecordSchema, LastUpdatedSchema } from '../types'
+import {
+  BudgetEntry,
+  BudgetEntryListItem,
+  BudgetEntryListItemSchema,
+  BudgetEntryRecordSchema,
+  LastUpdatedSchema,
+} from '../types'
 import { logger } from '../log'
 
 export type DataResult<T> =
@@ -12,13 +18,15 @@ export async function getEntries(filters?: {
   search?: string;
   page?: number;       // 1-indexed page number, default 1
   pageSize?: number;   // entries per page, default 50, max 100
-}): Promise<DataResult<{ entries: BudgetEntry[]; totalCount: number; hasMore: boolean }>> {
+}): Promise<DataResult<{ entries: BudgetEntryListItem[]; totalCount: number; hasMore: boolean }>> {
   const page = Math.max(1, filters?.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, filters?.pageSize ?? 50));
 
   try {
     const supabase = await createClient();
-    let query = supabase.from('budget_entries').select('*', { count: 'exact' });
+    let query = supabase
+      .from('budget_entries')
+      .select('id, type, description, category, amount, date, status', { count: 'exact' });
 
     if (filters?.semester) query = query.eq('semester', filters.semester);
     if (filters?.category) query = query.eq('category', filters.category);
@@ -43,10 +51,10 @@ export async function getEntries(filters?: {
     }
 
     const totalCount = count ?? 0;
-    const validatedEntries: BudgetEntry[] = [];
+    const validatedEntries: BudgetEntryListItem[] = [];
     if (data) {
       for (const row of data) {
-        const parsed = BudgetEntryRecordSchema.safeParse(row);
+        const parsed = BudgetEntryListItemSchema.safeParse(row);
         if (parsed.success) {
           validatedEntries.push(parsed.data);
         } else {
