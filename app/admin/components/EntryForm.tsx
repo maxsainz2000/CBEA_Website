@@ -156,7 +156,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
           <legend className="font-label-caps text-label-caps text-secondary uppercase tracking-label-caps select-none mb-xs">
             Transaction Type
           </legend>
-          <div className="grid grid-cols-2 gap-0 border border-outline h-12">
+          <div className="grid grid-cols-2 gap-0 border border-border-control h-12">
             <button
               type="button"
               role="radio"
@@ -298,7 +298,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
             name="semester"
             value={formData.semester}
             onChange={handleChange}
-            className={`input-underline bg-transparent outline-none ${validationErrors.semester ? 'input-underline-error' : ''}`}
+            className={`input-underline bg-transparent ${validationErrors.semester ? 'input-underline-error' : ''}`}
             data-testid="semester-input"
           >
             <option value="1st Sem">1st Sem</option>
@@ -361,7 +361,7 @@ export default function EntryForm({ initialData }: EntryFormProps) {
           name="status"
           value={formData.status}
           onChange={handleChange}
-          className="input-underline bg-transparent outline-none"
+          className="input-underline bg-transparent"
           data-testid="status-input"
         >
           <option value="paid">Paid</option>

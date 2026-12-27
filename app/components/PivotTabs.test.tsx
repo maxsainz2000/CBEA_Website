@@ -127,4 +127,18 @@ describe('PivotTabs Component', () => {
     expect(handleTabChange).toHaveBeenCalledWith('5');
     expect(screen.getByTestId('pivot-tab-5')).toHaveFocus();
   });
+
+  test('preserves focus outlines on tabs and pads overflow container to prevent clipping', () => {
+    const handleTabChange = vi.fn();
+    render(<PivotTabs tabs={fiveTabs} activeTab="1" onTabChange={handleTabChange} />);
+
+    const container = screen.getByTestId('pivot-tabs-container');
+    expect(container.className).toContain('py-xs');
+    expect(container.className).toContain('px-xs');
+
+    const buttons = screen.getAllByRole('tab');
+    buttons.forEach((button) => {
+      expect(button.className).not.toContain('outline-none');
+    });
+  });
 });

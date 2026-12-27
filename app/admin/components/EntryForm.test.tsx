@@ -262,4 +262,14 @@ describe('EntryForm Component', () => {
     expect(errorDesc.textContent).toContain('Description is too short.');
     expect(serverErr.textContent).toContain('Form validation failed.');
   });
+
+  it('uses high-contrast control border on radio group and preserves focus outlines on selects', () => {
+    render(<EntryForm />);
+
+    const incomeToggle = screen.getByTestId('type-toggle-income');
+    expect(incomeToggle.parentElement?.className).toContain('border-border-control');
+
+    expect(screen.getByTestId('semester-input').className).not.toContain('outline-none');
+    expect(screen.getByTestId('status-input').className).not.toContain('outline-none');
+  });
 });

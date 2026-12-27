@@ -89,7 +89,7 @@ export default function BudgetEntryList({
           <div
             key={entry.id}
             onClick={onEntryClick ? () => onEntryClick(entry) : undefined}
-            className={`budget-entry select-none focus-visible:bg-surface focus-visible:outline-none${onEntryClick ? ' cursor-pointer' : ''}`}
+            className={`budget-entry select-none focus-visible:bg-surface${onEntryClick ? ' cursor-pointer' : ''}`}
             role={onEntryClick ? 'button' : undefined}
             tabIndex={onEntryClick ? 0 : undefined}
             onKeyDown={onEntryClick ? (e) => {

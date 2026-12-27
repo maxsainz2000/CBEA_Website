@@ -51,7 +51,7 @@ export default function SearchFilter({
                   key={category}
                   onClick={() => onCategoryChange(category)}
                   type="button"
-                  className={`px-sm py-xs text-caption font-label-caps select-none cursor-pointer transition-colors ${
+                  className={`px-sm py-xs text-caption font-label-caps select-none cursor-pointer transition-colors border border-border-control ${
                     isSelected
                       ? 'bg-primary text-on-primary font-bold'
                       : 'bg-surface text-secondary hover:bg-outline hover:text-on-background'
