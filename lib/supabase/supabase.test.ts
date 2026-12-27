@@ -5,8 +5,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createClient as createBrowserClientHelper } from './client'
 import { createClient as createServerClientHelper } from './server'
+import { createPublicClient } from './public'
 import { updateSession } from './middleware'
 import { createBrowserClient, createServerClient } from '@supabase/ssr'
+import { createClient as createSupabaseJsClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { NextRequest } from 'next/server'
 
@@ -34,6 +36,12 @@ vi.mock('@supabase/ssr', () => {
   return {
     createBrowserClient: vi.fn(() => mockSupabaseClient),
     createServerClient: vi.fn(() => mockSupabaseClient),
+  }
+})
+
+vi.mock('@supabase/supabase-js', () => {
+  return {
+    createClient: vi.fn(() => mockSupabaseClient),
   }
 })
 
@@ -106,6 +114,46 @@ describe('Supabase Client and Middleware Setup', () => {
     it('should throw an error if env variables are missing', async () => {
       delete process.env.NEXT_PUBLIC_SUPABASE_URL
       await expect(createServerClientHelper()).rejects.toThrow(/Missing NEXT_PUBLIC_SUPABASE_URL/)
+    })
+  })
+
+  describe('Public Client Setup', () => {
+    it('should initialize cookie-less public client without calling cookies()', () => {
+      const client = createPublicClient()
+      expect(cookies).not.toHaveBeenCalled()
+      expect(createSupabaseJsClient).toHaveBeenCalledWith(
+        'https://your-project.supabase.co',
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test-anon-key',
+        {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+        }
+      )
+      expect(client).toBe(mockSupabaseClient)
+    })
+
+    it('should fall back to NEXT_PUBLIC_SUPABASE_ANON_KEY when publishable key is unset', () => {
+      delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'fallback-anon-key'
+
+      const client = createPublicClient()
+      expect(cookies).not.toHaveBeenCalled()
+      expect(createSupabaseJsClient).toHaveBeenCalledWith(
+        'https://your-project.supabase.co',
+        'fallback-anon-key',
+        expect.objectContaining({
+          auth: expect.objectContaining({ persistSession: false }),
+        })
+      )
+      expect(client).toBe(mockSupabaseClient)
+    })
+
+    it('should throw an error if env variables are missing', () => {
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL
+      expect(() => createPublicClient()).toThrow(/Missing NEXT_PUBLIC_SUPABASE_URL/)
     })
   })
 

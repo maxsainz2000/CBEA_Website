@@ -3,6 +3,16 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+const { mockRevalidateTag } = vi.hoisted(() => ({
+  mockRevalidateTag: vi.fn(),
+}))
+
+vi.mock('next/cache', () => ({
+  revalidateTag: mockRevalidateTag,
+  unstable_cache: <T extends (...args: unknown[]) => Promise<unknown>>(cb: T): T => cb,
+}))
+
 import { createEntry, updateEntry, deleteEntry } from './entries'
 import { getEntries, getEntry, getSummaryStats } from '../../lib/data/entries'
 
@@ -70,6 +80,10 @@ vi.mock('../../lib/supabase/server', () => ({
   createClient: vi.fn(async () => mockSupabase),
 }))
 
+vi.mock('../../lib/supabase/public', () => ({
+  createPublicClient: vi.fn(() => mockSupabase),
+}))
+
 describe('Budget Entries API and Server Actions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -101,6 +115,7 @@ describe('Budget Entries API and Server Actions', () => {
         expect(result.error).toContain('Unauthorized')
       }
       expect(mockFrom).not.toHaveBeenCalled()
+      expect(mockRevalidateTag).not.toHaveBeenCalled()
     })
 
     it('should return unauthorized error on updateEntry if user is unauthenticated', async () => {
@@ -120,6 +135,7 @@ describe('Budget Entries API and Server Actions', () => {
       if (!result.success) {
         expect(result.error).toContain('Unauthorized')
       }
+      expect(mockRevalidateTag).not.toHaveBeenCalled()
     })
 
     it('should return unauthorized error on deleteEntry if user is unauthenticated', async () => {
@@ -131,6 +147,7 @@ describe('Budget Entries API and Server Actions', () => {
       if (!result.success) {
         expect(result.error).toContain('Unauthorized')
       }
+      expect(mockRevalidateTag).not.toHaveBeenCalled()
     })
   })
 
@@ -246,6 +263,8 @@ describe('Budget Entries API and Server Actions', () => {
         amount: 15075,
         entered_by: 'd0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d001',
       }))
+      expect(mockRevalidateTag).toHaveBeenCalledTimes(1)
+      expect(mockRevalidateTag).toHaveBeenCalledWith('budget-entries')
 
     })
 
@@ -287,6 +306,8 @@ describe('Budget Entries API and Server Actions', () => {
         amount: 9999,
         notes: 'Paper and pens',
       }))
+      expect(mockRevalidateTag).toHaveBeenCalledTimes(1)
+      expect(mockRevalidateTag).toHaveBeenCalledWith('budget-entries')
 
     })
 
@@ -300,6 +321,8 @@ describe('Budget Entries API and Server Actions', () => {
         expect(result.data).toEqual({ id: 'delete-uuid' })
       }
       expect(currentMockQuery.delete).toHaveBeenCalled()
+      expect(mockRevalidateTag).toHaveBeenCalledTimes(1)
+      expect(mockRevalidateTag).toHaveBeenCalledWith('budget-entries')
 
     })
 
@@ -322,6 +345,7 @@ describe('Budget Entries API and Server Actions', () => {
       if (!result.success) {
         expect(result.error).toBe('Entry not found or you do not have permission to modify it.')
       }
+      expect(mockRevalidateTag).not.toHaveBeenCalled()
     })
 
     it('returns friendly error when officer tries to delete another user\'s entry', async () => {
@@ -333,6 +357,24 @@ describe('Budget Entries API and Server Actions', () => {
       if (!result.success) {
         expect(result.error).toBe('Entry not found or you do not have permission to delete it.')
       }
+      expect(mockRevalidateTag).not.toHaveBeenCalled()
+    })
+
+    it('does not invalidate cache when createEntry database insert fails', async () => {
+      currentMockQuery = new MockQuery(null, { code: '23505', message: 'DB insert error' })
+
+      const result = await createEntry({
+        type: 'income',
+        description: 'Student fees',
+        category: 'Fees',
+        amount: 100,
+        date: '2026-07-11',
+        semester: '1st Sem',
+        academic_year: '2025-2026',
+      })
+
+      expect(result.success).toBe(false)
+      expect(mockRevalidateTag).not.toHaveBeenCalled()
     })
   })
 
